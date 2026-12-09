@@ -8,6 +8,7 @@
 
 namespace echoes {
 namespace {
+// 1.1.0 offsets; Main()/Field() give the running build's (echoes_build.h).
 constexpr uint64_t AccessOffset = 0x34bc848;
 constexpr uint64_t SavePointerOffset = 0x10;
 constexpr uint64_t CollectionPointerOffset = 0x16cf8;
@@ -48,9 +49,9 @@ struct Collection {
 };
 bool Collect(const ReadFn& read, uint64_t base, Collection& out) {
   auto& source = out.source;
-  if (!Pointer(read, base, AccessOffset, source.access_object) ||
+  if (!Pointer(read, base, Main(AccessOffset), source.access_object) ||
       !Pointer(read, source.access_object, SavePointerOffset, source.save_data) ||
-      !Pointer(read, source.save_data, CollectionPointerOffset, source.list) ||
+      !Pointer(read, source.save_data, Field(Struct::GameData, CollectionPointerOffset), source.list) ||
       !Bytes(read, source.list, out.header.data(), out.header.size()))
     return false;
   const uint32_t count = Le32(out.header.data() + 0x10);
@@ -77,11 +78,11 @@ bool StillCurrent(const ReadFn& read, uint64_t base, const Collection& expected)
   // A save switch during that read must not authenticate a detached old list.
   return Bytes(read, expected.source.list, header.data(), header.size()) &&
          header == expected.header &&
-         Pointer(read, base, AccessOffset, source.access_object) &&
+         Pointer(read, base, Main(AccessOffset), source.access_object) &&
          source.access_object == expected.source.access_object &&
          Pointer(read, source.access_object, SavePointerOffset, source.save_data) &&
          source.save_data == expected.source.save_data &&
-         Pointer(read, source.save_data, CollectionPointerOffset, source.list) &&
+         Pointer(read, source.save_data, Field(Struct::GameData, CollectionPointerOffset), source.list) &&
          source.list == expected.source.list;
 }
 struct Favorites {
@@ -96,7 +97,7 @@ bool ReadFavorites(const ReadFn& read, uint64_t base,
   uint64_t count_at{}, keys_at{};
   std::array<uint8_t, 4> count{};
   if (!StillCurrent(read, base, collection) ||
-      !Pointer(read, collection.source.save_data, 0x16d60, out.data) ||
+      !Pointer(read, collection.source.save_data, Field(Struct::GameData, 0x16d60), out.data) ||
       !Bytes(read, out.data, out.header.data(), out.header.size()) ||
       !Add(out.data, 0x3058, count_at) ||
       !Bytes(read, count_at, count.data(), count.size()))
@@ -125,7 +126,7 @@ bool FavoriteGuards(const ReadFn& read, uint64_t base) {
   for (const auto& guard : FavoriteIdentityGuards) {
     uint64_t at{};
     std::array<uint8_t, 256> observed{};
-    if (!Add(base, guard.offset, at) ||
+    if (!Add(base, Main(guard.offset), at) ||
         !Bytes(read, at, observed.data(), observed.size()) || !MatchSupportedGuard(observed, guard.bytes, guard.offset))
       return false;
   }
@@ -145,7 +146,7 @@ Snapshot ReadSnapshot(const ReadFn& read, uint64_t base, bool build_matches) {
   for (const auto& guard : IdentityGuards) {
     uint64_t at{};
     std::array<uint8_t, 256> observed{};
-    if (!Add(base, guard.offset, at) ||
+    if (!Add(base, Main(guard.offset), at) ||
         !Bytes(read, at, observed.data(), observed.size()) || !MatchSupportedGuard(observed, guard.bytes, guard.offset))
       return out;
   }
@@ -166,7 +167,7 @@ Snapshot ReadSnapshot(const ReadFn& read, uint64_t base, bool build_matches) {
   std::array<uint8_t, 4> final_count{};
   uint64_t count_at{};
   favorite_valid = favorite_valid &&
-      Pointer(read, first.source.save_data, 0x16d60, favorite_data) &&
+      Pointer(read, first.source.save_data, Field(Struct::GameData, 0x16d60), favorite_data) &&
       favorite_data == favorite_first.data && Add(favorite_data, 0x3058, count_at) &&
       Bytes(read, count_at, final_count.data(), final_count.size()) &&
       Le32(final_count.data()) == favorite_first.count;
