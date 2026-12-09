@@ -1,6 +1,6 @@
 # Echoes of Wisdom companion
 
-Development companion for Eden Duo runtime 22, targeting AYN Thor with a 1240 × 1080 bottom screen. Supports game update 1.1.0, build `9F221E1AFA65BA5443E955158AB97DA871E5E41F000000000000000000000000`. Other builds are refused.
+Development companion for Eden Duo runtime 22, targeting AYN Thor with a 1240 × 1080 bottom screen. Supports game update 1.1.0, build `9F221E1AFA65BA5443E955158AB97DA871E5E41F000000000000000000000000`. Game 1.0.0 (main build `A581406BC985865113D18CB19F11D5448CEEA783`) is a partial, read-only port: only the readers listed in `Ported100` (`native/modules/echoes_build.h`) read on it, through the place table `tools/echoes-of-wisdom/build-1.0.0.tsv` (generated into `echoes_build_100.inc` and checked against the 1.0.0 main by `port_build_100.py check`); today the Echo collection, the native UI context and the native fonts, so the Notebook's Echo list. Nothing writes to the game on 1.0.0 and the helper (load plan) is 1.1.0-only. Other builds are refused.
 
 Hold Right on the physical D-pad during ordinary gameplay to open the native Echo selector and bottom-screen grid. Scroll and tap an owned Echo to steer the native highlight. Keep holding until selection settles, then release D-pad to select it. The companion never casts an Echo. Release or a changed native selector cancels pending steering.
 
