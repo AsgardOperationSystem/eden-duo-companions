@@ -1,0 +1,4 @@
+# Where each 1.1.0 place the module's readers name lies in the 1.0.0 main (A581406B...).
+# kind	1.1.0 offset	1.0.0 offset	size	evidence
+# Made with port_build_100.py; every row was located in the 1.0.0 main by its code or data,
+# never by a guessed shift. A 1.1.0 place not listed here reads nothing on 1.0.0.

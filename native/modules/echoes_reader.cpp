@@ -134,15 +134,7 @@ bool FavoriteGuards(const ReadFn& read, uint64_t base) {
 } // namespace
 
 bool SupportsBuild(std::string_view build) {
-  if (build.size() != BuildId.size())
-    return false;
-  for (size_t i = 0; i < build.size(); ++i) {
-    const char c = build[i] >= 'a' && build[i] <= 'f'
-                       ? char(build[i] - 'a' + 'A') : build[i];
-    if (c != BuildId[i])
-      return false;
-  }
-  return true;
+  return BuildFromId(build).has_value();
 }
 
 Snapshot ReadSnapshot(const ReadFn& read, uint64_t base, bool build_matches) {

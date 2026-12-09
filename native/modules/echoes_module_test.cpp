@@ -5,7 +5,9 @@
 #include "core/mods/dsmod_module_abi.h"
 #include "core/mods/dsmod_module_extensions.h"
 #include <cassert>
+#include <algorithm>
 #include <cstring>
+#include <vector>
 #include <iostream>
 #include <map>
 #include <string>
@@ -218,6 +220,49 @@ int main() {
     assert(!ext->on_action(rejected,"inspect",1));
     assert(!ext->on_action(rejected,"page",3));
     module->destroy(rejected);
+  }
+  // 1.0.0 (whole ID, and the Peanuts 8-byte form): the module loads, reads only
+  // main addresses its ported table names, and never writes or offers actions it
+  // has not ported. Every read address inside main must be one of the table's.
+  for (const bool short_form : {false, true}) {
+    struct Reads { std::vector<uint64_t> main; } seen;
+    Host v100;
+    v100.api.main_size = 0x4010000;
+    for (size_t i = 0; i < 32; ++i) {
+      const auto nibble = [](char c) { return c <= '9' ? c - '0' : c - 'A' + 10; };
+      const auto& id = echoes::BuildId100;
+      v100.api.build_id[i] = short_form && i >= 8 ? 0 : static_cast<uint8_t>(
+          (nibble(id[2*i]) << 4) | nibble(id[2*i+1]));
+    }
+    static Reads* reads_of = nullptr;
+    reads_of = &seen;
+    v100.api.read_memory = [](void* self, uint64_t at, void*, size_t) -> EdenDsmodBool {
+      auto& h = *static_cast<Host*>(self);
+      ++h.reads;
+      if (at >= h.api.main_base && at - h.api.main_base < h.api.main_size)
+        reads_of->main.push_back(at - h.api.main_base);
+      return false;
+    };
+    std::string hex;
+    for (const auto byte : v100.api.build_id) {
+      constexpr char digits[] = "0123456789ABCDEF";
+      hex.push_back(digits[byte >> 4]); hex.push_back(digits[byte & 15]);
+    }
+    assert(module->supports_build(hex.c_str()));
+    void* ported = module->create(&v100.api, nullptr);
+    assert(ported && echoes::ActiveBuild() == echoes::GameBuild::V100);
+    module->sample(ported, &v100.api);
+    for (const auto at : seen.main) {
+      const bool known = std::any_of(echoes::detail::Regions100.begin(), echoes::detail::Regions100.end(),
+          [&](const auto& r) { return at >= r.v100 && at - r.v100 < r.size; });
+      if (!known) std::cerr << "1.0.0 read outside the ported table: main+0x" << std::hex << at << "\n";
+      assert(known);
+    }
+    assert(v100.points.at("echo.page") == 0);
+    assert(v100.points.at("echo.home.ready") == 0);
+    assert(!ext->on_action(ported, "select", 1));
+    module->destroy(ported);
+    echoes::SetActiveBuild(echoes::GameBuild::V110);
   }
   {
     int observations{};

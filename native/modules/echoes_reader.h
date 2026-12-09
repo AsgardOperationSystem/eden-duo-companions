@@ -7,13 +7,14 @@
 #include <functional>
 #include <string_view>
 #include <vector>
+#include "echoes_build.h"
 
 namespace echoes {
 inline constexpr uint64_t TitleId = UINT64_C(0x01008CF01BAAC000);
 // Update v196608 (display version 1.1.0), main NSO build ID. The caller must
 // independently match the loaded build; instruction guards are additional checks.
-inline constexpr std::string_view BuildId =
-    "9F221E1AFA65BA5443E955158AB97DA871E5E41F000000000000000000000000";
+// The other supported build (1.0.0) and the build each reader ports: echoes_build.h.
+inline constexpr std::string_view BuildId = BuildId110;
 inline constexpr size_t MaxLearnedKeys = 512;
 struct IdentityGuard {
   uint64_t offset;
@@ -141,6 +142,7 @@ struct Snapshot {
   std::vector<uint32_t> favorite_crc_keys;
 };
 using ReadFn = std::function<bool(uint64_t, void*, size_t)>;
+// 1.1.0 or 1.0.0, by its whole build ID or the 8-byte form a Peanuts host gives.
 bool SupportsBuild(std::string_view build);
 // The caller's reader must reject unmapped/unreadable ranges. This function
 // performs no guest writes/calls and retains no state between samples.

@@ -40,13 +40,24 @@
 
 namespace echoes {
 namespace {
-bool HostBuild(const EdenDsmodHostApi& host) {
+std::optional<GameBuild> HostGame(const EdenDsmodHostApi& host) {
   constexpr char digits[] = "0123456789ABCDEF";
   std::string build;
   for (const auto byte : host.build_id) {
     build.push_back(digits[byte >> 4]); build.push_back(digits[byte & 15]);
   }
-  return host.title_id == TitleId && SupportsBuild(build);
+  if (host.title_id != TitleId) return std::nullopt;
+  return BuildFromId(build);
+}
+// The build every reader was written against (1.1.0). A reader still handed
+// this alone reads nothing on 1.0.0: its addresses were not ported.
+bool HostBuild(const EdenDsmodHostApi& host) {
+  return HostGame(host) == GameBuild::V110;
+}
+// 1.1.0, or 1.0.0 for a reader whose addresses go through Main() and the
+// ported table (echoes_build.h).
+bool PortedBuild(const EdenDsmodHostApi& host) {
+  return HostGame(host).has_value();
 }
 ReadFn Reader(const EdenDsmodHostApi& host) {
   return [&host](uint64_t at, void* out, size_t size) {
@@ -340,6 +351,9 @@ struct Module {
   bool font_attempted{}, ui_held{}, pulse_active{}, resource_ready_seen{};
   std::string font_note;
   uint64_t pulse_at{};
+  // Writes into the game (direct select, sort, warp) stay with the build they
+  // were qualified on: 1.0.0 has no ported write path.
+  bool Writable() const { return host.write_memory && ActiveBuild()==GameBuild::V110; }
   explicit Module(const EdenDsmodHostApi& api)
       : host(api), resources(AssetReader(),Reader(host),host.main_base), assets(AssetReader()), map_icons(AssetReader()) {}
   FieldArchiveCache field_archive_cache;
@@ -410,11 +424,11 @@ struct Module {
     if(!host.log || diagnostic_count>=30 || (diagnostic_count && tick>=diagnostic_tick && tick-diagnostic_tick<600))return;
     diagnostic_tick=tick;++diagnostic_count;
     const auto read=Reader(host);uint32_t code{},context_code{};uint64_t locale{},vt{},save{};
-    const bool code_ok=read(host.main_base+0x21cdae0,&code,4);
-    read(host.main_base+0x24db2d0,&context_code,4);
-    read(host.main_base+0x34aa570,&locale,8);
+    const bool code_ok=read(host.main_base+Main(0x21cdae0),&code,4);
+    read(host.main_base+Main(0x24db2d0),&context_code,4);
+    read(host.main_base+Main(0x34aa570),&locale,8);
     if(locale && !(locale&7))read(locale+8,&vt,8);
-    read(host.main_base+0x34bc848,&save,8);
+    read(host.main_base+Main(0x34bc848),&save,8);
     char message[512];
     std::snprintf(message,sizeof(message),"Echoes readiness: base=%llx main_size=%llx relocation=%lld code_read=%u code=%08x context_code=%08x locale=%llx locale_vt=%llx save=%llx fonts=%u ready=%u live=%u/%u context=%u/%u prologue=%u presentation=%u",(unsigned long long)host.main_base,(unsigned long long)host.main_size,(long long)(host.get_i64?host.get_i64(host.userdata,"__relocation_delta",0):0),code_ok,code,context_code,(unsigned long long)locale,(unsigned long long)vt,(unsigned long long)save,unsigned(bool(fonts)),unsigned(bool(resources.Snapshot())),live.compatible,live.collection_valid,context.valid,unsigned(context.context),context.prologue_hud,context.field_presentation);
     host.log(host.userdata,1,message);
@@ -912,7 +926,7 @@ struct Module {
     ReadWarpObservation(*ready);
     if(warp_drive.status()==WarpTravelStatus::Pending) {
       const auto pulse=warp_drive.Advance(context,warp_map,warp_unlocks,warp_menu,warp_choice,warp_player,tick,false,[&](const WarpMenuSnapshot& expected,uint32_t ordinal){
-        if(!host.write_memory)return false;
+        if(!Writable())return false;
         const bool result=DirectWarpTarget(Reader(host),host.main_base,HostBuild(host),ready->warps,expected,ordinal,
           [&](uint64_t at,const void* bytes,size_t n){return host.write_memory(host.userdata,at,bytes,n);});
         if(host.log) {
@@ -926,7 +940,7 @@ struct Module {
         }
         return result;
       },[&](const WarpMenuSnapshot& expected){
-        if(!host.write_memory)return false;
+        if(!Writable())return false;
         const bool result=RequestNativeFullZoom(Reader(host),host.main_base,HostBuild(host),ready->warps,expected,
           [&](uint64_t at,const void* bytes,size_t n){return host.write_memory(host.userdata,at,bytes,n);});
         if(host.log){char message[160];std::snprintf(message,sizeof(message),"Echoes warp native zoom: result=%d index=%u previous=%u scale=%.3f",result,unsigned(expected.zoom_index),unsigned(expected.zoom_previous),double(expected.zoom_scale));host.log(host.userdata,1,message);}
@@ -1221,7 +1235,7 @@ struct Module {
       Reader(host)(s.source.owner+(s.source.mode==0?0x2ed8:0x1e8),state.data(),state.size()) && state[0]==1 && state[2]==0xfe;
   }
   bool JumpEcho(const LiveSnapshot& value,uint16_t id) {
-    if(!host.write_memory)return false;
+    if(!Writable())return false;
     const auto write=[&](uint64_t at,const void* bytes,size_t n){return host.write_memory(host.userdata,at,bytes,n);};
     return IsAutomaton(id)?DirectSelectAutomaton(value.automatons,id,Reader(host),write):DirectSelect(value,id,Reader(host),write);
   }
@@ -1270,7 +1284,7 @@ struct Module {
         FinishIntent();drive=SelectorDrive{};return;
       }
       if(intent.stage==0) {
-        if(!host.write_memory){CancelIntent(6);return;}
+        if(!Writable()){CancelIntent(6);return;}
         const auto prepared=PrepareDirectSort(value,intent.sort,Reader(host),[&](uint64_t at,const void* bytes,size_t n){return host.write_memory(host.userdata,at,bytes,n);});
         if(prepared==DirectSortResult::Refused){CancelIntent(6);return;}
         if(prepared==DirectSortResult::Current){FinishIntent();return;}
@@ -1823,9 +1837,10 @@ struct Module {
 };
 EdenDsmodBool Supports(const char* build) { return build && SupportsBuild(build); }
 void* Create(const EdenDsmodHostApi* host, const char*) {
-  if (!dsmod_sdk::HostAbiMatches(host) || !HostBuild(*host) || !host->is_mapped ||
+  if (!dsmod_sdk::HostAbiMatches(host) || !PortedBuild(*host) || !host->is_mapped ||
       !host->read_memory || !host->publish_i64 || !host->publish_text || !host->get_tick ||
       !host->read_romfs) return nullptr;
+  SetActiveBuild(*HostGame(*host));
   try { return new Module(*host); } catch (...) { return nullptr; }
 }
 void Destroy(void* instance) { delete static_cast<Module*>(instance); }
@@ -1834,7 +1849,7 @@ void Sample(void* instance, const EdenDsmodHostApi* host) {
   auto& self=*static_cast<Module*>(instance);
   // Asset callbacks may overlap sampling. The host copy is immutable for this
   // module lifetime; a changed session must create a new instance.
-  if (!HostBuild(*host) || host->main_base!=self.host.main_base ||
+  if (!PortedBuild(*host) || host->main_base!=self.host.main_base ||
       host->userdata!=self.host.userdata) {
     self.CancelIntent();self.menu_drive.Cancel();self.menu_pulse=MenuPulse::None;self.StopWarp(); self.resources.SetNativeFonts({}); self.fonts.reset();
     self.context={}; self.inventory={}; self.ObserveMap({});
@@ -2092,7 +2107,7 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
     if (!self.ui_held || (static_cast<uint64_t>(argument)>>16)!=self.epoch) return false;
     const auto value=self.Read();
     if (!SameHold(self.observed,value) || !self.resources.Snapshot()) return false;
-    if(!self.host.write_memory || self.intent.kind!=Module::IntentKind::None)return false;
+    if(!self.Writable() || self.intent.kind!=Module::IntentKind::None)return false;
     const auto fresh=self.Read();
     if(!SameHold(value,fresh))return false;
     const auto id=static_cast<uint16_t>(argument&0xffff);

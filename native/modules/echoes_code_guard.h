@@ -4,9 +4,11 @@
 #include <algorithm>
 #include <cstdint>
 #include <span>
+#include "echoes_build.h"
 namespace echoes {
 enum class GuardDomain { Data, A64Code };
-// The guest helper's entry hook (tools/echoes-of-wisdom/hook.S, --hook-kind entry).
+// The guest helper's entry hook (tools/echoes-of-wisdom/hook.S, --hook-kind entry),
+// 1.1.0 only: no 1.0.0 load plan exists, so 1.0.0 code is always compared as is.
 inline constexpr uint64_t HelperHookSite = 0x2595d60;
 inline constexpr uint32_t HelperHookOriginal = 0xd10103ffu; // sub sp, sp, #0x40
 // Matches Core::NCE::Exclusive::Verify in the supported runtime. Only inspect
@@ -23,7 +25,8 @@ constexpr bool OriginalExclusive(uint32_t word) {
 inline bool MatchOriginalGuard(std::span<const uint8_t> observed,
                                std::span<const uint8_t> original,
                                uint64_t offset, GuardDomain domain,
-                               bool allow_ordered_exclusives = false) {
+                               bool allow_ordered_exclusives = false,
+                               bool helper_hook = true) {
   if (original.empty() || original.size() > 4096 ||
       observed.size() != original.size()) return false;
   if (domain == GuardDomain::Data)
@@ -39,7 +42,7 @@ inline bool MatchOriginalGuard(std::span<const uint8_t> observed,
     if (actual == expected) continue;
     // Our own load-plan hook: the HeartGauge update entry becomes a plain B to
     // the guest helper (the plan verifies the original bytes before writing).
-    if (offset + i == HelperHookSite && expected == HelperHookOriginal &&
+    if (helper_hook && offset + i == HelperHookSite && expected == HelperHookOriginal &&
         (actual & 0xFC000000u) == 0x14000000u) continue;
     if (!allow_ordered_exclusives || !OriginalExclusive(expected) ||
         actual != (expected | 0x8000u)) return false;
@@ -48,13 +51,21 @@ inline bool MatchOriginalGuard(std::span<const uint8_t> observed,
 }
 // Original supported main .text extent, corroborated by retained segments and
 // runtime executable mapping. Offsets in rodata/data retain exact comparison.
+// original/offset are the 1.1.0 window; on 1.0.0 the window's ported 1.0.0
+// bytes are compared instead, and a window without them never matches.
 inline bool MatchSupportedGuard(std::span<const uint8_t> observed,
                                 std::span<const uint8_t> original,
                                 uint64_t offset) {
-  constexpr uint64_t TextSize = 0x2837000;
+  bool hook = true;
+  if (ActiveBuild() != GameBuild::V110) {
+    const auto ported = Guard100(offset, original.size());
+    if (!ported) return false;
+    offset = ported->offset; original = {ported->bytes, ported->size}; hook = false;
+  }
+  const uint64_t TextSize = echoes::TextSize();
   const bool code = offset < TextSize && original.size() <= TextSize-offset;
   return MatchOriginalGuard(observed, original, offset,
                            code ? GuardDomain::A64Code : GuardDomain::Data,
-                           code);
+                           code, hook);
 }
 } // namespace echoes
