@@ -305,6 +305,10 @@ bool LiveReader::LastHP(const Entity& entity,std::uint16_t& hp) const {
 LiveSnapshot LiveReader::Poll(const EdenDsmodHostApi& host,bool inspect_boxes,int requested_box,u64 preferred_map){
     LiveSnapshot result;
     if(!host.main_base){result.diagnostic="Memory: game base unavailable";result.problem=true;return result;}
+    if(SaveOnlyBuildMatches(host.build_id)){
+        // No address of this executable is verified: read nothing, the pages use the save.
+        result.diagnostic="Live data unavailable on this game update: showing the save";result.problem=true;return result;
+    }
     if(!BuildMatches(host.build_id)){
         // Some hosts may expose stale metadata. Accept that only if all nine relative
         // function pointers in three independent 2.0.2 vtables match the verified image.

@@ -4,7 +4,7 @@ A touch companion for Eden Duo that puts the party, Lumiose map, Pokédex, and o
 
 | Compatibility | Details |
 | --- | --- |
-| Game | Pokémon Legends: Z-A **2.0.2**, title ID `0100F43008C44000` |
+| Game | Pokémon Legends: Z-A **2.0.2**, title ID `0100F43008C44000`; update v65536 (main `7222E13E…`) from the save only |
 | Android | **Eden Duo 1.4.0 or later** (companion runtime **25**), arm64. Tested on **Pocket DS** and **AYN Thor**. |
 
 ## This companion changes your game
@@ -18,7 +18,7 @@ Most screens only read your game. These features act on the running game and wha
 - placing or clearing the map waypoint and requesting fast travel,
 - the touch buttons that press game buttons (moves, aim, send out, map).
 
-Use them at your own risk and keep a backup of your save. Only Pokémon Legends: Z-A 2.0.2 is supported. On any other version the companion shows a message and does nothing.
+Use them at your own risk and keep a backup of your save. Everything above needs Pokémon Legends: Z-A 2.0.2. Update v65536 (main build `7222E13ECF6ADB32…`) is supported from the save file alone: the pages show what the game last saved, nothing is read from or written to the running game's memory, and the moves, box, held item, medicine, waypoint and fast travel actions are unavailable. On any other version the companion shows a message and does nothing.
 
 ## Features
 

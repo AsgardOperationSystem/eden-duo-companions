@@ -10,6 +10,9 @@ from pathlib import Path
 
 from build_helper_plan import BUILD
 
+# Update v65536: the module reads its save only (native/modules/za_build.h); no load plan.
+SAVE_ONLY_BUILD = "7222E13ECF6ADB3249B5DD5C57FA40B102245FCE000000000000000000000000"
+
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = Path(__file__).resolve().parent
@@ -56,7 +59,7 @@ def main() -> None:
     run(
         sys.executable, ROOT / "tools/build_dualscreen_package.py",
         "--package", PACKAGE, "--output", output, "--version", args.version,
-        "--min-runtime", "25", "--build-id", BUILD,
+        "--min-runtime", "25", "--build-id", BUILD, "--build-id", SAVE_ONLY_BUILD,
         "--module", f"android-arm64-v8a={stripped}",
     )
     destination = output / f"{TITLE_ID}-PokemonLegendsZA-{args.version}.dsmod.zip"

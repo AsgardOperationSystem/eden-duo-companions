@@ -739,6 +739,10 @@ if(BUILD_TESTING AND NOT ANDROID)
     dsmod_add_test(dsmod-za-live KEEP_ASSERTS SOURCES za_live_test.cpp za_save.cpp)
     dsmod_add_test(dsmod-za-mailbox KEEP_ASSERTS SOURCES za_guest_mailbox_test.cpp)
     dsmod_add_test(dsmod-za-build KEEP_ASSERTS SOURCES za_build_test.cpp)
+    dsmod_add_test(dsmod-za-saveonly KEEP_ASSERTS
+        SOURCES za_saveonly_test.cpp za_live.cpp za_save.cpp za_assets.cpp za_font.cpp
+            ${DQ3_OOZ_SOURCES} "${EDEN_SOURCE_ROOT}/externals/bc_decoder/bc_decoder.cpp"
+        INCLUDE_DIRECTORIES "${EDEN_SOURCE_ROOT}/externals/bc_decoder")
     dsmod_add_test(dsmod-za-language KEEP_ASSERTS
         SOURCES za_language_test.cpp za_assets.cpp za_save.cpp ${DQ3_OOZ_SOURCES}
             "${EDEN_SOURCE_ROOT}/externals/bc_decoder/bc_decoder.cpp"
