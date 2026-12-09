@@ -61,6 +61,14 @@ int main() {
     assert(za::SaveOnlyBuildMatches(ours) && !za::BuildMatches(ours));
     std::memset(ours + 8, 0, sizeof(ours) - 8);  // Peanuts Native's host: the first 8 bytes
     assert(za::SaveOnlyBuildMatches(ours) && !za::BuildMatches(ours));
+    // Peanuts' Linux host without PN_BUILD_ID: the first 16 bytes. Refused before, so the live
+    // reader took our build for an unsupported one.
+    std::memcpy(ours, za::kSaveOnlyBuildId, 16);
+    std::memset(ours + 16, 0, sizeof(ours) - 16);
+    assert(za::SaveOnlyBuildMatches(ours) && !za::BuildMatches(ours));
+    ours[15] ^= 1;
+    assert(!za::SaveOnlyBuildMatches(ours));
+    std::memcpy(ours, za::kSaveOnlyBuildId, sizeof(ours));
     ours[20] = 1;
     assert(!za::SaveOnlyBuildMatches(ours));
     std::memcpy(ours, za::kSaveOnlyBuildId, sizeof(ours));
