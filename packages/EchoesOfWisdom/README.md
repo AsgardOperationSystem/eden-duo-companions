@@ -4,6 +4,13 @@ Title `01008CF01BAAC000`, game update 1.1.0 (build `9F221E1AFA65BA5443E955158AB9
 Companion 1.0.2 for Eden Duo 1.3.2 (runtime 22) or newer. Any other build shows a notice and
 reads nothing.
 
+Game 1.0.0 (build `A581406BC985865113D18CB19F11D5448CEEA783…`) is a partial, read-only port:
+the Notebook's Echo list (learned Echoes with their names and descriptions) follows the
+native screen. Everything else (map, Items/Equipment, Automatons, the held selector, quick
+travel, favourites and every action that writes to the game) stays off on 1.0.0 until its
+places are found in that build.
+The places found so far, with their evidence, are in `tools/echoes-of-wisdom/build-1.0.0.tsv`.
+
 The Field player marker follows the live native position across conservative fog boundaries
 and while refreshed terrain is decoding. Exploration uses native discovery bits; presentation
 completion in the pause map is tracked separately and does not delay companion updates.
