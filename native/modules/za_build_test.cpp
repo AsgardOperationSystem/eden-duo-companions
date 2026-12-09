@@ -32,5 +32,44 @@ int main() {
     assert(!za::SupportsBuildHex(wrong.c_str()));
     assert(!za::SupportsBuildHex(hex.substr(0, 16).c_str()));
     assert(!za::SupportsBuildHex("") && !za::SupportsBuildHex(nullptr));
+
+    // The save-only build (update v65536): whole id, trimmed id, and the 8-byte prefix that
+    // Peanuts Native's host passes without its launcher's PN_BUILD_ID, bare or zero padded.
+    std::string saveonly;
+    for (const auto byte : za::kSaveOnlyBuildId) {
+        saveonly += digits[byte >> 4];
+        saveonly += digits[byte & 15];
+    }
+    assert(saveonly == za::kSaveOnlyBuildHex);
+    assert(saveonly.starts_with("7222E13ECF6ADB3249B5DD5C57FA40B102245FCE"));
+    assert(za::SupportsBuildHex(saveonly.c_str()));
+    assert(za::SupportsBuildHex(saveonly.substr(0, 40).c_str()));
+    assert(za::SupportsBuildHex(saveonly.substr(0, 16).c_str()));
+    const std::string padded = saveonly.substr(0, 16) + std::string(48, '0');
+    assert(za::SupportsBuildHex(padded.c_str()));
+    std::string near = padded;
+    near[63] = '1';
+    assert(!za::SupportsBuildHex(near.c_str()));
+    near = saveonly;
+    near[39] = '0';
+    assert(!za::SupportsBuildHex(near.c_str()));
+    assert(!za::SupportsBuildHex(saveonly.substr(0, 14).c_str()));
+    assert(!za::SupportsBuildHex((saveonly.substr(0, 16) + "00").c_str()));
+
+    std::uint8_t ours[32];
+    std::memcpy(ours, za::kSaveOnlyBuildId, sizeof(ours));
+    assert(za::SaveOnlyBuildMatches(ours) && !za::BuildMatches(ours));
+    std::memset(ours + 8, 0, sizeof(ours) - 8);  // Peanuts Native's host: the first 8 bytes
+    assert(za::SaveOnlyBuildMatches(ours) && !za::BuildMatches(ours));
+    ours[20] = 1;
+    assert(!za::SaveOnlyBuildMatches(ours));
+    std::memcpy(ours, za::kSaveOnlyBuildId, sizeof(ours));
+    ours[19] ^= 1;
+    assert(!za::SaveOnlyBuildMatches(ours));
+    std::memcpy(ours, za::kSaveOnlyBuildId, sizeof(ours));
+    ours[7] ^= 1;
+    assert(!za::SaveOnlyBuildMatches(ours));
+    // 2.0.2 stays strict and is never taken for the save-only build, nor the reverse.
+    assert(!za::SaveOnlyBuildMatches(za::kBuildId) && !za::SaveOnlyBuildMatches(nullptr));
     std::puts("za-build: ok");
 }

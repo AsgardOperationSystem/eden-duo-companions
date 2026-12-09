@@ -2503,7 +2503,8 @@ void Tick(void* p, const EdenDsmodHostApi* host) {
 }
 
 EdenDsmodBool SupportsBuild(const char* build_id_hex) {
-    // Exactly one executable is supported (Z-A 2.0.2); the load plan is built for it alone.
+    // Z-A 2.0.2 with everything, and update v65536 from its save alone (za_build.h); the load
+    // plan is built for 2.0.2 alone.
     return za::SupportsBuildHex(build_id_hex) ? EDEN_DSMOD_TRUE : EDEN_DSMOD_FALSE;
 }
 
@@ -2539,8 +2540,12 @@ void ConfigureSave(void* p, const EdenDsmodHostSaveApi* host) {
 }
 
 void ConfigureExtensions(void* p, const EdenDsmodHostExtensions* host) {
-    if (p)
-        static_cast<Instance*>(p)->guest_mailbox.Configure(host);
+    if (!p)
+        return;
+    auto& inst = *static_cast<Instance*>(p);
+    // The guest helper exists only for 2.0.2. On the save-only build no mailbox is used, even
+    // if a host offered one: every write action then reports itself unavailable.
+    inst.guest_mailbox.Configure(za::BuildMatches(inst.host.build_id) ? host : nullptr);
 }
 
 EdenDsmodBool OnAction(void* p, const char* action, int64_t argument) {
