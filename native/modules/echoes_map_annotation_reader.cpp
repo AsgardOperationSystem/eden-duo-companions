@@ -262,6 +262,7 @@ RiftVisibilitySnapshot
 ReadRiftVisibility(const ReadFn &read, uint64_t base, bool build,
                    const MapEpochSource &source,
                    std::span<const NativeRiftRegion> regions) {
+  if (!Ported(Feature::Annotations)) return {}; // echoes_build.h
   RiftVisibilitySnapshot out;
   if (!read || !build || !base || base % 4096 || regions.empty() ||
       regions.size() > 64)
@@ -292,6 +293,7 @@ CurrentLocationSnapshot
 ReadCurrentLocation(const ReadFn &read, uint64_t base, bool build,
                     const MapSnapshot &expected,
                     std::span<const NativeLocation> metadata) {
+  if (!Ported(Feature::Annotations)) return {}; // echoes_build.h
   CurrentLocationSnapshot out;
   if (!read || !build || !base || base % 4096 || !expected.compatible ||
       !expected.discovery_valid || !expected.current_level_valid ||

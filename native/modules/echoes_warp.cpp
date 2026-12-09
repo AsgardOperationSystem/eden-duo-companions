@@ -199,6 +199,7 @@ const NativeWarpSet *NativeWarpSetForCurrentLevel(const NativeWarpCatalog &catal
 WarpUnlockSnapshot ReadWarpUnlocks(const ReadFn &read, uint64_t base, bool build,
                                   const MapEpochSource &source,
                                   const NativeWarpSet &set) {
+  if (!Ported(Feature::WarpUnlocks)) return {}; // echoes_build.h
   WarpUnlockSnapshot out;
   if (!Valid(set)) return out;
   std::vector<NativeRiftRegion> queries;

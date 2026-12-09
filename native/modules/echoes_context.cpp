@@ -527,6 +527,7 @@ bool PrologueHud(const Frame &f) {
 }
 } // namespace
 std::string DescribeContext(const ReadFn& r,uint64_t base) {
+  if (!Ported(Feature::Context)) return "not ported to this game build"; // echoes_build.h
   Frame frame;
   const bool ok=FrameRead(r,base,frame);
   std::string result="frame="+std::to_string(ok)+" nodes="+std::to_string(frame.nodes.size())+" message="+std::to_string(frame.message.known)+"/"+std::to_string(frame.message.idle);
@@ -536,6 +537,7 @@ std::string DescribeContext(const ReadFn& r,uint64_t base) {
   return result;
 }
 ContextSnapshot ReadContext(const ReadFn &r, uint64_t base, bool match) {
+  if (!Ported(Feature::Context)) return {}; // echoes_build.h
   ContextSnapshot out;
   if (!match || !base || base % 0x1000)
     return out;

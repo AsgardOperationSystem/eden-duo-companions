@@ -66,6 +66,7 @@ Copy Sample(Trace&t,uint64_t base,const MapSnapshot&expected,const DungeonMapDef
 }
 } // namespace
 DungeonProgressSnapshot ReadDungeonProgress(const ReadFn&read,uint64_t base,bool build,const MapSnapshot&expected,const DungeonMapDefinition&map){
+  if (!Ported(Feature::Dungeon)) return {}; // echoes_build.h
  DungeonProgressSnapshot out;
  if(!read||!build||!base||base%0x1000||base>UINT64_MAX-0x34bf100||!expected.compatible||!expected.discovery_valid||!expected.map_count||expected.map_count>MaxTraversalMaps||map.key.empty()||map.key.size()>63||map.major_index>=30||map.floor_count<1||map.floor_count>10)return out;
  try {

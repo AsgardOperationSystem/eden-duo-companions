@@ -59,6 +59,10 @@ bool HostBuild(const EdenDsmodHostApi& host) {
 bool PortedBuild(const EdenDsmodHostApi& host) {
   return HostGame(host).has_value();
 }
+// The build matches, and on 1.0.0 this reader was ported (echoes_build.h Ported100).
+bool Ported(const EdenDsmodHostApi& host, echoes::Feature feature) {
+  return PortedBuild(host) && echoes::Ported(feature);
+}
 ReadFn Reader(const EdenDsmodHostApi& host) {
   return [&host](uint64_t at, void* out, size_t size) {
     return dsmod_sdk::ReadGuest<dsmod_sdk::MissingIsMapped::Reject>(host, at, out, size);
@@ -399,9 +403,9 @@ struct Module {
   void T(std::string_view key, std::string_view value) { T(std::string(key).c_str(), std::string(value).c_str()); }
   void Bump() { epoch = epoch == ((UINT64_C(1)<<46)-1) ? 1 : epoch+1; }
   LiveSnapshot Read() {
-    auto value=ReadLive(Reader(host),host.main_base,HostBuild(host));
+    auto value=ReadLive(Reader(host),host.main_base,Ported(host,Feature::Collection));
     if(!value.collection_valid)return value;
-    auto machines=ReadAutomatons(Reader(host),host.main_base,HostBuild(host));
+    auto machines=ReadAutomatons(Reader(host),host.main_base,Ported(host,Feature::Automatons));
     if(machines.ownership_valid && machines.source.root==value.collection_source.access_object &&
        machines.source.buffer==value.collection_source.save_data) {
       if(machines.selector.held) {
@@ -432,13 +436,13 @@ struct Module {
     char message[512];
     std::snprintf(message,sizeof(message),"Echoes readiness: base=%llx main_size=%llx relocation=%lld code_read=%u code=%08x context_code=%08x locale=%llx locale_vt=%llx save=%llx fonts=%u ready=%u live=%u/%u context=%u/%u prologue=%u presentation=%u",(unsigned long long)host.main_base,(unsigned long long)host.main_size,(long long)(host.get_i64?host.get_i64(host.userdata,"__relocation_delta",0):0),code_ok,code,context_code,(unsigned long long)locale,(unsigned long long)vt,(unsigned long long)save,unsigned(bool(fonts)),unsigned(bool(resources.Snapshot())),live.compatible,live.collection_valid,context.valid,unsigned(context.context),context.prologue_hud,context.field_presentation);
     host.log(host.userdata,1,message);
-    const auto machines=std::string("Echoes automaton state: ")+DescribeAutomatons(read,host.main_base);host.log(host.userdata,1,machines.c_str());
-    const auto states=std::string("Echoes context states: ")+DescribeContext(read,host.main_base);host.log(host.userdata,1,states.c_str());
+    if(Ported(host,Feature::Automatons)){const auto machines=std::string("Echoes automaton state: ")+DescribeAutomatons(read,host.main_base);host.log(host.userdata,1,machines.c_str());}
+    if(Ported(host,Feature::Context)){const auto states=std::string("Echoes context states: ")+DescribeContext(read,host.main_base);host.log(host.userdata,1,states.c_str());}
     const auto phase=std::string("Echoes resource phase: ")+resources.LastBuildPhase()+" attempts="+std::to_string(resources.BuildAttempts());host.log(host.userdata,1,phase.c_str());
   }
   void ReadCostReductions() {
     cost_reduced={{0,-1,-1,-1,-1,-1,-1}};
-    if (!HostBuild(host)) { I("echoes.cost.flags",-1); return; }
+    if (!Ported(host,Feature::CostFlags)) { I("echoes.cost.flags",-1); return; }
     const auto read=Reader(host);
     uint64_t holder{},object{};uint8_t state{};uint32_t flags{};
     if (!read(host.main_base+0x34bc840,&holder,8) || !holder || (holder&7) ||
@@ -453,7 +457,7 @@ struct Module {
     // Check the live locale even after copying the immutable font. No forced
     // English fallback and no borrowed guest font buffer survives this call.
     bool locale_same = false;
-    if (fonts && cached_base == host.main_base && HostBuild(host)) {
+    if (fonts && cached_base == host.main_base && Ported(host,Feature::Fonts)) {
       uint64_t object{}, vtable{}; uint32_t flag{};
       locale_same = read(host.main_base+0x34aa570,&object,sizeof(object)) &&
           object == fonts->locale_object && read(object+8,&vtable,sizeof(vtable)) &&
@@ -466,7 +470,7 @@ struct Module {
     }
     if (!fonts && (!font_attempted || tick < font_attempt || tick-font_attempt >= 60)) {
       font_attempted = true; font_attempt = tick;
-      auto found = std::make_shared<NativeFonts>(ReadNativeFonts(read, host.main_base, HostBuild(host)));
+      auto found = std::make_shared<NativeFonts>(ReadNativeFonts(read, host.main_base, Ported(host,Feature::Fonts)));
       // One line per distinct outcome; the read itself retries every second.
       const auto note = found->fallback
           ? "native Standard face absent, using the system's replacement font (" + found->standard_family + ")"
@@ -627,18 +631,18 @@ struct Module {
   void ObserveMap(const LiveSnapshot& value) {
     MapSnapshot map;
     if((Display(context)&&value.collection_valid) || context.prologue_hud)
-      map=ReadMapSnapshot(Reader(host),host.main_base,HostBuild(host));
+      map=ReadMapSnapshot(Reader(host),host.main_base,Ported(host,Feature::Map));
     prologue_map_valid=map.discovery_valid;prologue_level_valid=map.current_level_valid;
     location={};prologue={};
     if(const auto ready=resources.Snapshot();ready && context.prologue_hud && map.discovery_valid)
-      prologue=ReadPrologueScope(Reader(host),host.main_base,HostBuild(host),map,ready->locations);
+      prologue=ReadPrologueScope(Reader(host),host.main_base,Ported(host,Feature::Prologue),map,ready->locations);
     if(const auto ready=resources.Snapshot();ready && map.discovery_valid && Display(context)) {
-      location=ReadCurrentLocation(Reader(host),host.main_base,HostBuild(host),map,ready->locations);
+      location=ReadCurrentLocation(Reader(host),host.main_base,Ported(host,Feature::Annotations),map,ready->locations);
       if(FieldDiscovery(map,value)) {
         const auto now=host.get_tick(host.userdata);
         if(!rift_attempted || rift_sample_source!=map.source || now<rift_tick || now-rift_tick>=MapFlagRefreshTicks) {
           rift_attempted=true;rift_tick=now;rift_sample_source=map.source;
-          rifts=ReadRiftVisibility(Reader(host),host.main_base,HostBuild(host),map.source,ready->rift_regions);
+          rifts=ReadRiftVisibility(Reader(host),host.main_base,Ported(host,Feature::Annotations),map.source,ready->rift_regions);
         }
       } else {rifts={};rift_attempted=false;}
     } else {rifts={};rift_attempted=false;}
@@ -648,10 +652,10 @@ struct Module {
     // its result as `first` instead of re-scanning map.maps[] a second time.
     const auto* field_for_story=FieldDiscovery(map,value);
     if(const auto ready=resources.Snapshot();ready && ready->field_story.valid && field_for_story) {
-      field_story=ReadFieldStory(Reader(host),host.main_base,HostBuild(host),map.source,ready->field_story);
-      const auto after=ReadMapSnapshot(Reader(host),host.main_base,HostBuild(host));
+      field_story=ReadFieldStory(Reader(host),host.main_base,Ported(host,Feature::Story),map.source,ready->field_story);
+      const auto after=ReadMapSnapshot(Reader(host),host.main_base,Ported(host,Feature::Map));
       const auto* first=field_for_story;const auto* final=FieldDiscovery(after,value);
-      const auto fresh_context=ReadContext(Reader(host),host.main_base,HostBuild(host));
+      const auto fresh_context=ReadContext(Reader(host),host.main_base,Ported(host,Feature::Context));
       if(!first || !final || after.source!=map.source || first->discovered!=final->discovered || !Display(fresh_context)) {
         field_story={};map={};
       }
@@ -660,8 +664,8 @@ struct Module {
     if(const auto ready=resources.Snapshot();ready && ready->player_ready &&
        context.valid && context.field_presentation && home_page==4 &&
        !value.selector.held && FieldDiscovery(map,value)) {
-      const auto world=ReadPlayerWorld(Reader(host),host.main_base,HostBuild(host),map);
-      const auto after_context=ReadContext(Reader(host),host.main_base,HostBuild(host));
+      const auto world=ReadPlayerWorld(Reader(host),host.main_base,Ported(host,Feature::Player),map);
+      const auto after_context=ReadContext(Reader(host),host.main_base,Ported(host,Feature::Context));
       if(after_context.valid && after_context.field_presentation)
         player=ProjectFieldPlayer(ready->player,world);
     }
@@ -673,12 +677,12 @@ struct Module {
       const auto now=host.get_tick(host.userdata);
       if(!entrance_attempted || entrance_sample_source!=map.source || now<entrance_tick || now-entrance_tick>=MapFlagRefreshTicks) {
         entrance_attempted=true;entrance_tick=now;entrance_sample_source=map.source;
-        checkpoints=ReadCheckpointVisibility(Reader(host),host.main_base,HostBuild(host),map.source,ready->quest_catalog,ready->checkpoints);
-        landmarks=ReadLandmarkVisibility(Reader(host),host.main_base,HostBuild(host),map.source,ready->landmarks);
-        entrances=ReadEntranceVisibility(Reader(host),host.main_base,HostBuild(host),map.source,ready->entrances);
+        checkpoints=ReadCheckpointVisibility(Reader(host),host.main_base,Ported(host,Feature::Checkpoints),map.source,ready->quest_catalog,ready->checkpoints);
+        landmarks=ReadLandmarkVisibility(Reader(host),host.main_base,Ported(host,Feature::Landmarks),map.source,ready->landmarks);
+        entrances=ReadEntranceVisibility(Reader(host),host.main_base,Ported(host,Feature::Entrances),map.source,ready->entrances);
       }
-      const auto final_map=ReadMapSnapshot(Reader(host),host.main_base,HostBuild(host));
-      const auto final_context=ReadContext(Reader(host),host.main_base,HostBuild(host));
+      const auto final_map=ReadMapSnapshot(Reader(host),host.main_base,Ported(host,Feature::Map));
+      const auto final_context=ReadContext(Reader(host),host.main_base,Ported(host,Feature::Context));
       const auto* initial_field=field_for_checkpoints;const auto* final_field=FieldDiscovery(final_map,value);
       if(!Display(final_context) || !initial_field || !final_field || final_map.source!=map.source ||
          final_map.current_level_source!=map.current_level_source || final_map.current_level_key!="Field" ||
@@ -717,18 +721,18 @@ struct Module {
           labels=labels && ready->dungeon_floor_labels.contains(std::string(DungeonFloorMessageKey(*def,floor)));
         if(labels && ready->dungeon_art.contains(def->key) && Display(context) && value.collection_valid && map.discovery_valid &&
            map.source.save_epoch==value.collection_source) {
-          const auto world=ReadPlayerWorld(Reader(host),host.main_base,HostBuild(host),map);
+          const auto world=ReadPlayerWorld(Reader(host),host.main_base,Ported(host,Feature::Player),map);
           const auto room=ResolveDungeonPlayerRoom(*def,world);
-          const auto progress=ReadDungeonProgress(Reader(host),host.main_base,HostBuild(host),map,*def);
-          const auto variants=progress.valid?ReadDungeonVariants(Reader(host),host.main_base,HostBuild(host),
+          const auto progress=ReadDungeonProgress(Reader(host),host.main_base,Ported(host,Feature::Dungeon),map,*def);
+          const auto variants=progress.valid?ReadDungeonVariants(Reader(host),host.main_base,Ported(host,Feature::Dungeon),
             progress.source,ready->dungeon_art.at(def->key)):DungeonVariantsSnapshot{};
-          const auto after=ReadMapSnapshot(Reader(host),host.main_base,HostBuild(host));
-          const auto final_world=ReadPlayerWorld(Reader(host),host.main_base,HostBuild(host),after);
+          const auto after=ReadMapSnapshot(Reader(host),host.main_base,Ported(host,Feature::Map));
+          const auto final_world=ReadPlayerWorld(Reader(host),host.main_base,Ported(host,Feature::Player),after);
           const auto final_room=ResolveDungeonPlayerRoom(*def,final_world);
-          const auto final_progress=ReadDungeonProgress(Reader(host),host.main_base,HostBuild(host),after,*def);
-          const auto final_variants=final_progress.valid?ReadDungeonVariants(Reader(host),host.main_base,HostBuild(host),
+          const auto final_progress=ReadDungeonProgress(Reader(host),host.main_base,Ported(host,Feature::Dungeon),after,*def);
+          const auto final_variants=final_progress.valid?ReadDungeonVariants(Reader(host),host.main_base,Ported(host,Feature::Dungeon),
             final_progress.source,ready->dungeon_art.at(def->key)):DungeonVariantsSnapshot{};
-          const auto final_context=ReadContext(Reader(host),host.main_base,HostBuild(host));
+          const auto final_context=ReadContext(Reader(host),host.main_base,Ported(host,Feature::Context));
           if(world.valid && room.valid && progress.valid && final_world.valid && final_room.valid &&
              after.discovery_valid && after.current_level_valid && after.source==map.source &&
              after.current_level_source==map.current_level_source && after.current_level_key==def->key &&
@@ -737,8 +741,8 @@ struct Module {
              final_progress.record==progress.record && final_progress.visited_rooms==progress.visited_rooms &&
              final_progress.map_item==progress.map_item && Display(final_context)) {
             dungeon_valid=true;dungeon_progress=progress;dungeon_floor=room.floor;dungeon_player_room=final_room;
-            dungeon_icons=ReadDungeonIcons(Reader(host),host.main_base,HostBuild(host),after,*def);
-            if(!Display(ReadContext(Reader(host),host.main_base,HostBuild(host))))dungeon_icons={};
+            dungeon_icons=ReadDungeonIcons(Reader(host),host.main_base,Ported(host,Feature::DungeonIcons),after,*def);
+            if(!Display(ReadContext(Reader(host),host.main_base,Ported(host,Feature::Context))))dungeon_icons={};
             if(variants.known && final_variants.known && variants.source==progress.source &&
                final_variants.source==progress.source && SameDungeonVariants(variants.variants,final_variants.variants))
               dungeon_variants=final_variants;
@@ -896,19 +900,19 @@ struct Module {
     return x-28>=MapX && y-28>=MapY && x+84<=MapX+MapW && y+84<=MapY+MapH;
   }
   void ReadWarpObservation(const ReadyResources& ready) {
-    warp_map=ReadMapSnapshot(Reader(host),host.main_base,HostBuild(host));
+    warp_map=ReadMapSnapshot(Reader(host),host.main_base,Ported(host,Feature::Map));
     if(warp_open && (warp_map.source!=warp_source || warp_map.current_level_key!=warp_initial_level || (warp_location.known && warp_map.current_level_source!=warp_location.level_source))) {warp_location={};warp_initial_level.clear();}
     warp_unlocks={};warp_menu={};warp_choice={};warp_player={};
     const auto* set=NativeWarpSetForCurrentLevel(ready.warps,warp_map.current_level_key);
-    if(set && set->key=="Field")warp_unlocks=ReadWarpUnlocks(Reader(host),host.main_base,HostBuild(host),warp_map.source,*set);
+    if(set && set->key=="Field")warp_unlocks=ReadWarpUnlocks(Reader(host),host.main_base,Ported(host,Feature::WarpUnlocks),warp_map.source,*set);
     if(context.valid && context.context==NativeContext::NativeMenu) {
-      const auto observe=[&]{return ReadWarpMenu(Reader(host),host.main_base,HostBuild(host),ready.warps,true);};
+      const auto observe=[&]{return ReadWarpMenu(Reader(host),host.main_base,Ported(host,Feature::WarpMenu),ready.warps,true);};
       warp_menu=warp_open?RequalifyFresh(observe,[](const auto& value){return value.compatible && value.valid;}):observe();
-      if(warp_menu.valid)warp_choice=ReadWarpChoice(Reader(host),host.main_base,HostBuild(host),warp_menu);
+      if(warp_menu.valid)warp_choice=ReadWarpChoice(Reader(host),host.main_base,Ported(host,Feature::WarpChoice),warp_menu);
     }
     if(ready.player_ready) {
-      const auto world=ReadPlayerWorld(Reader(host),host.main_base,HostBuild(host),warp_map);
-      const auto after=ReadContext(Reader(host),host.main_base,HostBuild(host));
+      const auto world=ReadPlayerWorld(Reader(host),host.main_base,Ported(host,Feature::Player),warp_map);
+      const auto after=ReadContext(Reader(host),host.main_base,Ported(host,Feature::Context));
       if(after.valid && context.valid && after.context==context.context)warp_player=ProjectFieldPlayer(ready.player,world);
     }
   }
@@ -927,7 +931,7 @@ struct Module {
     if(warp_drive.status()==WarpTravelStatus::Pending) {
       const auto pulse=warp_drive.Advance(context,warp_map,warp_unlocks,warp_menu,warp_choice,warp_player,tick,false,[&](const WarpMenuSnapshot& expected,uint32_t ordinal){
         if(!Writable())return false;
-        const bool result=DirectWarpTarget(Reader(host),host.main_base,HostBuild(host),ready->warps,expected,ordinal,
+        const bool result=DirectWarpTarget(Reader(host),host.main_base,Ported(host,Feature::WarpMenu),ready->warps,expected,ordinal,
           [&](uint64_t at,const void* bytes,size_t n){return host.write_memory(host.userdata,at,bytes,n);});
         if(host.log) {
           const auto at=std::find_if(expected.targets.begin(),expected.targets.end(),[&](const auto& icon){return icon.ordinal==ordinal;});
@@ -941,7 +945,7 @@ struct Module {
         return result;
       },[&](const WarpMenuSnapshot& expected){
         if(!Writable())return false;
-        const bool result=RequestNativeFullZoom(Reader(host),host.main_base,HostBuild(host),ready->warps,expected,
+        const bool result=RequestNativeFullZoom(Reader(host),host.main_base,Ported(host,Feature::WarpMenu),ready->warps,expected,
           [&](uint64_t at,const void* bytes,size_t n){return host.write_memory(host.userdata,at,bytes,n);});
         if(host.log){char message[160];std::snprintf(message,sizeof(message),"Echoes warp native zoom: result=%d index=%u previous=%u scale=%.3f",result,unsigned(expected.zoom_index),unsigned(expected.zoom_previous),double(expected.zoom_scale));host.log(host.userdata,1,message);}
         return result;
@@ -1025,7 +1029,7 @@ struct Module {
     if(!home_ready || ui_held || home_page!=4)return refuse(1);
     const auto ready=resources.Snapshot();if(!ready)return refuse(2);
     const auto tick=host.get_tick(host.userdata);
-    const auto fresh=ReadContext(Reader(host),host.main_base,HostBuild(host));
+    const auto fresh=ReadContext(Reader(host),host.main_base,Ported(host,Feature::Context));
     if(!fresh.valid || !context.valid || fresh.context!=context.context)return refuse(3);
     if(name=="warp_open") {
       if(!warp_launcher_ready || warp_open || fresh.context!=NativeContext::FieldHud)return refuse(99);
@@ -1861,18 +1865,18 @@ void Sample(void* instance, const EdenDsmodHostApi* host) {
     self.helper.Poll(*host);
     self.Fonts(tick);
     const auto value=self.Read();
-    const auto observe_context=[&]{return ReadContext(Reader(self.host),self.host.main_base,HostBuild(self.host));};
+    const auto observe_context=[&]{return ReadContext(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Context));};
     self.context=(self.warp_open || self.warp_drive.status()==WarpTravelStatus::Pending)
         ?RequalifyFresh(observe_context,[](const auto& value){return value.compatible && value.valid && value.context!=NativeContext::Unknown;})
         :observe_context();
-    self.rupees=Module::Display(self.context)?ReadRupees(Reader(self.host),self.host.main_base,HostBuild(self.host)):RupeeSnapshot{};
+    self.rupees=Module::Display(self.context)?ReadRupees(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Rupees)):RupeeSnapshot{};
     self.Diagnose(tick,value);
     self.ObserveDirect(value,tick);
     if (Module::Normal(self.context)) self.ReadCostReductions(); else self.cost_reduced={{0,-1,-1,-1,-1,-1,-1}};
     self.inventory=Module::Display(self.context) || self.menu_drive.status()==MenuDriveStatus::Pending
-        ?ReadInventory(Reader(self.host),self.host.main_base,HostBuild(self.host)):InventorySnapshot{};
+        ?ReadInventory(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Inventory)):InventorySnapshot{};
     const bool old_form=self.swordfighter_display_active;
-    self.swordfighter=Module::Display(self.context)?ReadSwordfighter(Reader(self.host),self.host.main_base,HostBuild(self.host)):SwordfighterSnapshot{};
+    self.swordfighter=Module::Display(self.context)?ReadSwordfighter(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Swordfighter)):SwordfighterSnapshot{};
     // Reference acquisition can make one sample unavailable. Retain only the
     // visual rail for at most six samples; input always needs a fresh read.
     if(self.swordfighter.known) {
@@ -1888,7 +1892,7 @@ void Sample(void* instance, const EdenDsmodHostApi* host) {
     self.ObserveMap(value);
     self.ObserveWarp(tick);
     if(self.menu_drive.status()==MenuDriveStatus::Pending) {
-      const auto menu=ReadMenu(Reader(self.host),self.host.main_base,HostBuild(self.host));
+      const auto menu=ReadMenu(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Menu));
       const auto button=self.menu_drive.Advance(menu,self.inventory,self.context,tick);
       if(button!=MenuPulse::None){self.menu_pulse=button;self.menu_until=tick+2;}
     }
@@ -1941,8 +1945,8 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
     if(self.warp_open || self.warp_drive.status()==WarpTravelStatus::Pending)return false;
     if(name=="prologue_inspect") {
       if(!self.prologue_ready || !self.prologue.opening || argument>=5)return false;
-      const auto c=ReadContext(Reader(self.host),self.host.main_base,HostBuild(self.host));
-      if(!c.prologue_hud || !ReadPrologueActor(Reader(self.host),self.host.main_base,HostBuild(self.host)).link)return false;
+      const auto c=ReadContext(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Context));
+      if(!c.prologue_hud || !ReadPrologueActor(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Prologue)).link)return false;
       self.prologue_selected=static_cast<size_t>(argument);return true;
     }
     if(name=="dungeon_floor_menu") {
@@ -1969,7 +1973,7 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
     }
     if(name=="stamp_kind") {
       if(!self.home_ready || self.home_page!=4 || self.ui_held || self.dungeon_supported || argument>6)return false;
-      const auto context=ReadContext(Reader(self.host),self.host.main_base,HostBuild(self.host));
+      const auto context=ReadContext(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Context));
       if(!Module::Normal(context))return false;
       self.stamp_kind=static_cast<uint8_t>(argument);return true;
     }
@@ -1985,14 +1989,14 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
       if((token>>24)!=self.home_epoch || ((token>>16)&255)!=static_cast<uint64_t>(self.home_page) || static_cast<uint16_t>(token)!=self.inspected[self.home_page])return false;
       const auto ready=self.resources.Snapshot();if(!ready || !ready->inventory_ready || static_cast<uint16_t>(token)>=ready->inventory.entries.size())return false;
       const auto& entry=ready->inventory.entries[static_cast<uint16_t>(token)];
-      const auto context=ReadContext(Reader(self.host),self.host.main_base,HostBuild(self.host));
-      const auto inventory=ReadInventory(Reader(self.host),self.host.main_base,HostBuild(self.host));
+      const auto context=ReadContext(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Context));
+      const auto inventory=ReadInventory(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Inventory));
       if(!Module::Normal(context) || !inventory.inventory_valid || !Module::SameInventory(inventory,self.inventory))return false;
       if(self.helper.RequestInFlight())return false;
       // In the field the guest helper applies the change natively (no menu);
       // anywhere else the companion still drives the pause menu.
       const bool direct=self.helper.Healthy() && context.valid && context.context==NativeContext::FieldHud;
-      const auto menu=ReadMenu(Reader(self.host),self.host.main_base,HostBuild(self.host));
+      const auto menu=ReadMenu(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Menu));
       const auto tick=self.host.get_tick(self.host.userdata);
       if(entry.kind==InventoryKind::Accessory || entry.kind==InventoryKind::Outfit) {
         if(direct)return entry.kind==InventoryKind::Outfit?self.helper.SubmitOutfit(static_cast<uint16_t>(entry.mask))
@@ -2025,7 +2029,7 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
       if(name=="quick_equip") {
         const auto slot=(token>>16)&255;
         if(self.home_page!=4 || slot>=QuickSlots::Count || self.quick_slots.Target(slot)!=id)return false;
-        self.context=ReadContext(Reader(self.host),self.host.main_base,HostBuild(self.host));
+        self.context=ReadContext(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Context));
         if(fresh.selector.equipped_valid && fresh.selector.equipped_native_id==id)return true;
         return self.EquipY(id,fresh);
       }
@@ -2036,7 +2040,7 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
       const bool was_y=self.quick_slots.active()==slot;
       if(!self.quick_slots.Assign(slot,id))return false;
       if(!was_y)return true;
-      self.context=ReadContext(Reader(self.host),self.host.main_base,HostBuild(self.host));
+      self.context=ReadContext(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Context));
       if(fresh.selector.equipped_valid && fresh.selector.equipped_native_id==id)return true;
       return self.EquipY(id,fresh);
     }
@@ -2046,7 +2050,7 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
       if((token>>24)!=self.home_epoch || ((token>>16)&255)!=3 || static_cast<uint16_t>(token)!=self.inspected[3])return false;
       const auto value=self.Read();
       if(!Module::SameOwnership(self.observed,value))return false;
-      self.context=ReadContext(Reader(self.host),self.host.main_base,HostBuild(self.host));
+      self.context=ReadContext(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Context));
       if(name=="favorite_selected") {
         const auto favorite=Module::Favorite(value,static_cast<uint16_t>(token));if(!favorite)return false;
         return self.StartEchoIntent(Module::IntentKind::Favorite,static_cast<uint16_t>(token),!*favorite,value,self.host.get_tick(self.host.userdata));
@@ -2057,7 +2061,7 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
       // Y slot tap: open the Notebook on the currently set Echo. Inspection only.
       if (!self.home_ready || self.ui_held) return false;
       const auto ready=self.resources.Snapshot(); if (!ready) return false;
-      const auto context=ReadContext(Reader(self.host),self.host.main_base,HostBuild(self.host));
+      const auto context=ReadContext(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Context));
       if (!Module::Normal(context)) return false;
       const auto value=self.Read();
       if (value.selector.held || !value.collection_valid || !value.selector.equipped_valid ||
@@ -2074,11 +2078,11 @@ EdenDsmodBool Action(void* instance,const char* action,int64_t argument) {
     if (name=="page" || name=="inspect") {
       if (!self.home_ready || self.ui_held) return false;
       const auto ready=self.resources.Snapshot(); if (!ready) return false;
-      const auto context=ReadContext(Reader(self.host),self.host.main_base,HostBuild(self.host));
+      const auto context=ReadContext(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Context));
       if (!context.valid || (context.context!=NativeContext::NativeMenu &&
                             context.context!=NativeContext::FieldHud)) return false;
       const auto value=self.Read(); if (value.selector.held || !value.collection_valid) return false;
-      const auto items=ReadInventory(Reader(self.host),self.host.main_base,HostBuild(self.host));
+      const auto items=ReadInventory(Reader(self.host),self.host.main_base,Ported(self.host,Feature::Inventory));
       if (name=="page") {
         if(argument==4) {
           // Home navigation is independent of map data availability. Terrain

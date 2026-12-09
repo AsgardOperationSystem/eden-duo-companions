@@ -151,6 +151,7 @@ bool MapDiscovery::Presented(size_t index) const {
   return index < TraversalBits && (presented[index / 8] & (1u << (index % 8)));
 }
 MapSnapshot ReadMapSnapshot(const ReadFn& read, uint64_t base, bool build_matches) {
+  if (!Ported(Feature::Map)) return {}; // echoes_build.h
   MapSnapshot out;
   if (!read || !build_matches || !base || base % 8 ||
       base > std::numeric_limits<uint64_t>::max() - 0x34bf100) return out;

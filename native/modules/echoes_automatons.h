@@ -120,6 +120,7 @@ inline bool Held(const ReadFn& r,uint64_t b,Frame& f) {
 // No cached state. Ownership remains available while the picker is closed;
 // the held displayed list requires three identical native ownership frames.
 inline AutomatonSnapshot ReadAutomatons(const ReadFn& read,uint64_t base,bool build_matches) {
+  if (!Ported(Feature::Automatons)) return {}; // echoes_build.h
   using namespace automaton_detail;
   AutomatonSnapshot out;
   if(!build_matches || !base || base%8 || base>std::numeric_limits<uint64_t>::max()-0x34c0000 || !Guards(read,base))return out;
@@ -148,6 +149,7 @@ inline AutomatonSnapshot ReadAutomatons(const ReadFn& read,uint64_t base,bool bu
 // Bounded, read-only diagnostics. Does not confer compatibility or authority;
 // even partial failed frames report the native fields needed to find the gate.
 inline std::string DescribeAutomatons(const ReadFn& read,uint64_t base) {
+  if (!Ported(Feature::Automatons)) return "not ported to this game build"; // echoes_build.h
   using namespace automaton_detail;
   if(!base || base%8 || base>std::numeric_limits<uint64_t>::max()-0x34c0000)return "invalid base";
   Frame f;const bool held=Held(read,base,f);

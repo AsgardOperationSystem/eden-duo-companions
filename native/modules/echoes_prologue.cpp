@@ -95,6 +95,7 @@ bool LoadPrologueItems(const ReadAssetFn &read, std::string_view locale,
 }
 PrologueActorSnapshot ReadPrologueActor(const ReadFn &read, uint64_t base,
                                         bool build) {
+  if (!Ported(Feature::Prologue)) return {}; // echoes_build.h
   PrologueActorSnapshot out;
   if (!build || !read || !base || base % 4096 ||
       base > std::numeric_limits<uint64_t>::max() - 0x34bc848)
@@ -165,6 +166,7 @@ PrologueActorSnapshot ReadPrologueActor(const ReadFn &read, uint64_t base,
   return out;
 }
 SwordfighterSnapshot ReadSwordfighter(const ReadFn& read,uint64_t base,bool build) {
+  if (!Ported(Feature::Swordfighter)) return {}; // echoes_build.h
   SwordfighterSnapshot out;
   const auto a=ReadPrologueActor(read,base,build);
   out.compatible=a.compatible;
@@ -183,6 +185,7 @@ PrologueScopeSnapshot
 ReadPrologueScope(const ReadFn &read, uint64_t base, bool build,
                   const MapSnapshot &map,
                   std::span<const NativeLocation> metadata) {
+  if (!Ported(Feature::Prologue)) return {}; // echoes_build.h
   PrologueScopeSnapshot out;
   out.location = ReadCurrentLocation(read, base, build, map, metadata);
   out.compatible = out.location.compatible;

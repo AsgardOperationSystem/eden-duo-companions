@@ -36,6 +36,7 @@ bool Map(const NativeTable& table, const std::vector<uint32_t>& keys,
 }
 } // namespace
 LiveSnapshot ReadLive(const ReadFn& read, uint64_t base, bool build_matches) {
+  if (!Ported(Feature::Collection)) return {}; // echoes_build.h
   LiveSnapshot out;
   const auto first = ReadSnapshot(read, base, build_matches);
   out.compatible = first.compatible;

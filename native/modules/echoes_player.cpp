@@ -447,6 +447,7 @@ bool Geometry(const FieldMapGeometry &g, std::array<float, 2> &anchor,
 } // namespace
 PlayerWorldSnapshot ReadPlayerWorld(const ReadFn &read, uint64_t base,
                                     bool build, const MapSnapshot &expected) {
+  if (!Ported(Feature::Player)) return {}; // echoes_build.h
   PlayerWorldSnapshot out;
   if (!read || !build || !base || base % 8 || base > UINT64_MAX - 0x34bf100 ||
       !expected.compatible || !expected.discovery_valid ||

@@ -178,6 +178,7 @@ std::optional<std::array<float,2>> ProjectDungeonIcon(const NativeDungeonIcon&i,
  return std::array<float,2>{float(((int(cw)-fw)/2+x*fw/w)/cw),float(((int(ch)-fh)/2+y*fh/h)/ch)};
 }
 DungeonIconsSnapshot ReadDungeonIcons(const ReadFn&r,uint64_t b,bool matches,const MapSnapshot&m,const DungeonMapDefinition&d){
+  if (!Ported(Feature::DungeonIcons)) return {}; // echoes_build.h
  DungeonIconsSnapshot out;
  if(!r||!matches||!b||b%4096||b>UINT64_MAX-0x34bf088||!m.compatible||!m.discovery_valid||!m.current_level_valid||m.current_level_key!=d.key||d.key.empty()||d.key.size()>=64||d.rooms.empty())return out;
  try{

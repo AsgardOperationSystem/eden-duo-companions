@@ -267,6 +267,7 @@ bool Frame(const ReadFn &read,uint64_t base,const NativeWarpCatalog &catalog,Sam
 }
 } // namespace
 WarpMenuSnapshot ReadWarpMenu(const ReadFn &read,uint64_t base,bool matches,const NativeWarpCatalog &catalog,bool targets) {
+  if (!Ported(Feature::WarpMenu)) return {}; // echoes_build.h
   WarpMenuSnapshot result;
   if(!read||!matches||!base||base%0x1000||base>UINT64_MAX-0x34bf088)return result;
   try {

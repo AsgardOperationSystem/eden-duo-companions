@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "echoes_resources.h"
 #include "echoes_prologue_fonts.h"
+#include "echoes_build.h"
 #include <algorithm>
 #include <array>
 namespace echoes {
@@ -376,7 +377,7 @@ std::shared_ptr<ReadyResources> Build(const ResourceReadAssetFn &read,
   }
   const auto echo_codepoints = cp;
   out->inventory_ready =
-      LoadInventoryCatalog(read, read_memory, main_base, native.compatible,
+      LoadInventoryCatalog(read, read_memory, main_base, native.compatible && Ported(Feature::InventoryCatalog),
                            native.message_root, out->inventory);
   if (out->inventory_ready) {
     for (size_t i = 0; i < out->inventory.entries.size(); ++i) {

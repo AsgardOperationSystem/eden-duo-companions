@@ -189,6 +189,7 @@ bool ReadFrame(const ReadFn& read, uint64_t base, Frame& out, bool payload) {
 } // namespace
 
 SelectorSnapshot ReadSelector(const ReadFn& read, uint64_t base, bool build_matches) {
+  if (!Ported(Feature::Selector)) return {}; // echoes_build.h
   SelectorSnapshot out;
   if (!read || !build_matches || !base || base % 8) return out;
   for (const auto& guard : IdentityGuards) {

@@ -49,10 +49,17 @@ inline std::optional<GameBuild> BuildFromId(std::string_view build) {
   return std::nullopt;
 }
 
+// Game structures whose fields moved between the builds. A reader names a field
+// of one by its 1.1.0 offset through Field().
+enum class Struct : uint8_t {
+  GameData, // *(*(main+0x34bc848)+0x10): the save's game data
+};
+
 namespace detail {
 inline std::atomic<uint8_t> active_build{uint8_t(GameBuild::V110)};
 struct Region { uint64_t v110, v100, size; };
 struct Guard { uint64_t v110, v100; uint32_t size, at; };
+struct FieldRow { Struct of; uint64_t v110, v100; };
 #include "echoes_build_100.inc"
 } // namespace detail
 
@@ -75,6 +82,38 @@ inline uint64_t Main(uint64_t v110) noexcept {
   for (const auto& r : detail::Regions100)
     if (v110 >= r.v110 && v110 - r.v110 < r.size) return r.v100 + (v110 - r.v110);
   return UnmappedOffset;
+}
+
+// A field of a moved structure, named by its 1.1.0 offset, in the running build.
+// One the table does not list fails closed like Main().
+inline uint64_t Field(Struct of, uint64_t v110) noexcept {
+  if (ActiveBuild() == GameBuild::V110) return v110;
+  for (const auto& f : detail::Fields100)
+    if (f.of == of && f.v110 == v110) return f.v100;
+  return UnmappedOffset;
+}
+
+// The game's native Echo ID table (key, ID) has this many entries; 1.0.0 lacks
+// nine that 1.1.0 inserted, so an Echo's native ID differs between the builds.
+inline size_t NativeIdCount() noexcept {
+  return ActiveBuild() == GameBuild::V110 ? 1225 : 1216;
+}
+
+// The module's readers. On 1.1.0 every one reads; on 1.0.0 only one listed in
+// Ported100 below, whose main addresses go through Main()/Field()/the ported
+// guards and whose structure offsets were checked against the 1.0.0 code.
+enum class Feature : uint8_t {
+  Collection, Selector, Automatons, Context, Fonts, CostFlags, Inventory, Rupees,
+  Menu, Map, Player, Story, Prologue, Swordfighter, Annotations, Checkpoints,
+  Landmarks, Entrances, Dungeon, DungeonIcons, WarpUnlocks, WarpMenu, WarpChoice,
+  InventoryCatalog,
+};
+inline constexpr std::array<Feature, 0> Ported100{};
+inline bool Ported(Feature feature) noexcept {
+  if (ActiveBuild() == GameBuild::V110) return true;
+  for (const auto f : Ported100)
+    if (f == feature) return true;
+  return false;
 }
 
 // End of main's executable code in the running build (guards inside it compare

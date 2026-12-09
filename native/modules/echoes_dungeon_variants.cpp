@@ -17,6 +17,7 @@ constexpr std::array<Guard,2> Guards={{{0x25de2d8,{0x15,0x81,0x8d,0x52,0x35,0x00
 }
 DungeonVariantsSnapshot ReadDungeonVariants(const ReadFn& read,uint64_t base,
  bool build,const MapEpochSource& source,const DungeonMapArt& art) {
+  if (!Ported(Feature::Dungeon)) return {}; // echoes_build.h
  DungeonVariantsSnapshot out;
  if(!read||!build||!base||base%4096||!Symbol(art.key)||art.rooms.empty()||art.rooms.size()>64)return out;
  try {

@@ -434,6 +434,7 @@ StoryQuery LoadFieldStoryQuery(const StoryReadAssetFn &r) {
 FieldStorySnapshot ReadFieldStory(const ReadFn &r, uint64_t base, bool build,
                                   const MapEpochSource &source,
                                   const StoryQuery &q) {
+  if (!Ported(Feature::Story)) return {}; // echoes_build.h
   if (!r || !build || !base || base % 4096 || !q.valid ||
       q.quest_count != 107 || q.stage_count != 20 ||
       q.progress_crcs.size() != 20 || q.quest_index >= 107 ||

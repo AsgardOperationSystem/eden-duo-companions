@@ -144,6 +144,7 @@ LandmarkVisibilitySnapshot
 ReadLandmarkVisibility(const ReadFn &read, uint64_t base, bool build,
                        const MapEpochSource &source,
                        std::span<const NativeLandmark> metadata) {
+  if (!Ported(Feature::Landmarks)) return {}; // echoes_build.h
   LandmarkVisibilitySnapshot out;
   if (!read || !build || !base || base % 4096 || metadata.empty() ||
       metadata.size() > 256)
