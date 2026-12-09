@@ -17,15 +17,12 @@ namespace {
 using namespace p5r_module;
 
 EdenDsmodBool SupportsBuild(const char* id) {
-    if (!id)
-        return false;
-    const std::string_view value{id};
-    return value == BuildId;
+    return p5r_build::FromHex(id) != p5r_build::Build::None;
 }
 void* Create(const EdenDsmodHostApi* host, const char* config) {
     try {
         if (!dsmod_sdk::HostAbiMatches(host) || host->title_id != TitleId ||
-            !std::equal(BuildBytes.begin(), BuildBytes.end(), host->build_id))
+            p5r_build::FromBytes(host->build_id) == p5r_build::Build::None)
             return nullptr;
         auto reader = std::make_unique<Reader>(*host);
         const auto t0 = std::chrono::steady_clock::now();

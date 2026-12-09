@@ -292,6 +292,7 @@ dsmod_add_module(dsmod-p5r EXCLUDE_FROM_ALL
         ${P5R_READER_SOURCES}
         01005CA01580E000.h
         p5r_bgm_reader.h
+        p5r_build.h
         p5r_dialogue_reader.h
         p5r_direct_write.h
         p5r_analyze_reader.h
@@ -532,6 +533,10 @@ if(BUILD_TESTING AND NOT ANDROID)
         SOURCES 01005CA01580E000_test.cpp ${P5R_READER_SOURCES} p5r_romfs_assets.cpp)
     # Needs the player's romfs (P5R_ROMFS); exits 77 (skipped) without one.
     set_tests_properties(dsmod-p5r-reader PROPERTIES SKIP_RETURN_CODE 77)
+    dsmod_add_test(dsmod-p5r-build
+        SOURCES p5r_build_test.cpp p5r_build.h ${P5R_READER_SOURCES} p5r_romfs_assets.cpp)
+    # The real 1.0.0 main part needs the player's main image (P5R_MAIN_100); exits 77 without.
+    set_tests_properties(dsmod-p5r-build PROPERTIES SKIP_RETURN_CODE 77)
     dsmod_add_test(dsmod-p5r-assets
         SOURCES p5r_romfs_assets_test.cpp p5r_romfs_assets.cpp p5r_romfs_assets.h
             p5r_romfs_local.h

@@ -391,8 +391,10 @@ Build support is checked in two places, and both must pass.
    64-character hex strings. The loader accepts the running build if it **starts with** any
    entry.
 2. **The module.** `supports_build(build_hex)` is the module's own check, and should be
-   stricter. P5R accepts only the exact 64-character ID, and `create` compares all 32 bytes
-   of `host->build_id` again.
+   stricter. P5R accepts its two builds (1.0.2 `D4B150B2…`, 1.0.0 `708BCACA…`) as the whole
+   20-byte ID or as the 8-byte prefix a host such as Peanuts' runtime passes, zero-padded, and
+   `create` checks `host->build_id` the same way (`p5r_build.h`, which also maps the readers'
+   1.0.2 offsets onto 1.0.0).
 
 A module must **never imply support for an unlisted build**. Code offsets move between game
 updates, so every supported build must be verified separately.
@@ -457,7 +459,8 @@ cmake --build /tmp/mods-linux --target dsmod-p5r-reader-test dsmod-p5r-assets-te
 ctest --test-dir /tmp/mods-linux -R dsmod-
 ```
 
-- **Available tests:** `dsmod-p5r-{reader,assets,dwrite,recipes,font,map-overlay,dialogue}`,
+- **Available tests:** `dsmod-p5r-{reader,build,assets,dwrite,recipes,font,map-overlay,dialogue}`
+  (`dsmod-p5r-build` runs the module over your own 1.0.0 main image when `P5R_MAIN_100` names it),
   `dsmod-dread`, `dsmod-dread-rfl`, `dsmod-dread-mapgen` and `dsmod-mk8d-{reader,anim,assets}`.
 - **Real-data tests.** Some take real data through environment variables (for example
   `P5R_ROMFS` or `DREAD_ROMFS` pointing at your own romfs dump) and skip when it is absent.

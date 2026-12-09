@@ -112,8 +112,12 @@ bool Reader::Resolve() {
     if (host.title_id != TitleId || !host.main_base || host.main_size < 0xce5754 ||
         host.main_size > std::numeric_limits<s64>::max() ||
         host.main_base > static_cast<u64>(std::numeric_limits<s64>::max()) - host.main_size ||
-        !std::equal(BuildBytes.begin(), BuildBytes.end(), host.build_id))
+        p5r_build::FromBytes(host.build_id) == p5r_build::Build::None)
         return false;
+    // From here on every D4B1 main offset goes through p5r_build::At (and fingerprints through
+    // p5r_build::FingerprintHash) for the running build.
+    p5r_build::Select(p5r_build::FromBytes(host.build_id));
+    using p5r_build::At;
     std::array<u32, 3> money_code{};
     std::array<u32, 6> units_code{};
     std::array<u32, 4> date_code{};
@@ -121,8 +125,10 @@ bool Reader::Resolve() {
     std::array<u32, 2> field_code{}, token_code{};
     std::array<u32, 2> message_code{};
     std::array<u32, 3> message_index_code{};
-    constexpr u64 MoneyGetter = 0x8808c0, UnitGetter = 0x8805c0, DateGetter = 0x720da0;
-    constexpr u64 SceneGetter = 0xce5740; // D4B1; base-build getter is 0xce5550.
+    const u64 MoneyGetter = At(0x8808c0), UnitGetter = At(0x8805c0), DateGetter = At(0x720da0);
+    const u64 SceneGetter = At(0xce5740); // D4B1; 1.0.0 getter is 0xce5550.
+    const u64 FieldGetter = At(0xad0eb0), TokenLoad = At(0xad0ebc);
+    const u64 MessageTable = At(0xedcd18), MessageIndex = At(0xedcdbc);
     if (!ReadAt(host.main_base, MoneyGetter, money_code) || money_code[2] != 0xd65f03c0 ||
         !Global(host.main_base + MoneyGetter, money_code[0], money_code[1], 0xb9400100, 2, money))
         return false;
@@ -144,19 +150,19 @@ bool Reader::Resolve() {
         return false;
     // The game's cached-field-task getter validates the token at task+0xb8 and rejects
     // a dying task (state 3). Resolve both globals from that getter in this build.
-    if (!ReadAt(host.main_base, 0xad0eb0, field_code) ||
-        !Global(host.main_base + 0xad0eb0, field_code[0], field_code[1], 0xf94002b3, 3,
+    if (!ReadAt(host.main_base, FieldGetter, field_code) ||
+        !Global(host.main_base + FieldGetter, field_code[0], field_code[1], 0xf94002b3, 3,
                 field_slot) ||
-        !ReadAt(host.main_base, 0xad0ebc, token_code) ||
-        !Global(host.main_base + 0xad0ebc, token_code[0], token_code[1], 0xf9400288, 3,
+        !ReadAt(host.main_base, TokenLoad, token_code) ||
+        !Global(host.main_base + TokenLoad, token_code[0], token_code[1], 0xf9400288, 3,
                 field_token_slot))
         return false;
-    if (!ReadAt(host.main_base, 0xedcd18, message_code) ||
-        !Global(host.main_base + 0xedcd18, message_code[0], message_code[1], 0x91000108, 0,
+    if (!ReadAt(host.main_base, MessageTable, message_code) ||
+        !Global(host.main_base + MessageTable, message_code[0], message_code[1], 0x91000108, 0,
                 message_table) ||
-        !InMain(message_table, 0x1010) || !ReadAt(host.main_base, 0xedcdbc, message_index_code) ||
+        !InMain(message_table, 0x1010) || !ReadAt(host.main_base, MessageIndex, message_index_code) ||
         message_index_code[1] != 0x2a1f03e0 ||
-        !Global(host.main_base + 0xedcdbc, message_index_code[0], message_index_code[2], 0xb9000113,
+        !Global(host.main_base + MessageIndex, message_index_code[0], message_index_code[2], 0xb9000113,
                 2, message_index_slot))
         return false;
     // BGM roots are optional: a mismatch hides only bgm.* (bgm.ready = 0).
@@ -199,12 +205,14 @@ bool Reader::Resolve() {
     roster_flags = 0;
     for (const auto& f : RosterCode) {
         std::array<u8, 0x180> chunk{};
-        if (f.size > chunk.size() || !InMain(host.main_base + f.offset, f.size) ||
-            !ReadBytes(host.main_base + f.offset, chunk.data(), f.size)) {
+        const u64 offset = At(f.offset);
+        if (f.size > chunk.size() || !InMain(host.main_base + offset, f.size) ||
+            !ReadBytes(host.main_base + offset, chunk.data(), f.size)) {
             roster_code = false;
             break;
         }
-        if (dsmod_sdk::Fnv1a64(chunk.data(), f.size) != f.hash) {
+        if (dsmod_sdk::Fnv1a64(chunk.data(), f.size) !=
+            p5r_build::FingerprintHash(f.offset, f.hash)) {
             roster_code = false;
             break;
         }
@@ -226,6 +234,36 @@ bool Reader::Resolve() {
     inv_persona_names.clear();
     inv_counts.clear();
     resolved = true;
+    // One line per resolve: which build the offsets were translated for and which optional
+    // areas matched it (0 = that area's outputs stay hidden). The device check for a build.
+    if (host.log) {
+        const auto& g = text_globals;
+        unsigned text = 0, text_total = 0;
+        for (const u64 v : {g.order_language_slot, g.text_language_slot, g.name_a, g.thieves,
+                            g.stat_names_slot, g.stat_levels_slot}) {
+            text += v != 0;
+            ++text_total;
+        }
+        for (const u64 v : g.item_tables) {
+            text += v != 0;
+            ++text_total;
+        }
+        for (const u64 v : g.unit_tables) {
+            text += v != 0;
+            ++text_total;
+        }
+        char line[256];
+        std::snprintf(
+            line, sizeof(line),
+            "P5R resolve: build %s; bgm=%d persona=%d derived=%d skill_list=%d social=%d "
+            "menu=%d calendar=%d request=%d data2=%d battle2=%d roster=%d inventory=%d text=%u/%u",
+            p5r_build::active.load() == p5r_build::Build::V100 ? "1.0.0" : "1.0.2",
+            bgm_resolved ? 1 : 0, persona_resolved ? 1 : 0, persona_roots.derived ? 1 : 0,
+            persona_roots.skill_list ? 1 : 0, social_resolved ? 1 : 0, menu_resolved ? 1 : 0,
+            calendar_resolved ? 1 : 0, request_resolved ? 1 : 0, data2_resolved ? 1 : 0,
+            battle2_code ? 1 : 0, roster_code ? 1 : 0, inv_resolved ? 1 : 0, text, text_total);
+        host.log(host.userdata, EDEN_DSMOD_LOG_INFO, line);
+    }
     return true;
 }
 // Optional dialogue-substitution globals, each from its own native accessor. A mismatch
@@ -249,11 +287,12 @@ void Reader::ResolveText() {
     };
     constexpr u32 LdrX8 = 0xf9400108, AddX8 = 0x91000108, AddX19 = 0x91000273;
     u64 slot{};
-    if (words(0xce1a18, std::array<u32, 2>{0xb9400100, 0xd65f03c0}) &&
-        pair(0xce1a10, LdrX8, 3, slot))
+    using p5r_build::At;
+    if (words(At(0xce1a18), std::array<u32, 2>{0xb9400100, 0xd65f03c0}) &&
+        pair(At(0xce1a10), LdrX8, 3, slot))
         g.order_language_slot = slot;
-    if (words(0xce4888, std::array<u32, 2>{0xb9400100, 0xd65f03c0}) &&
-        pair(0xce4880, LdrX8, 3, slot))
+    if (words(At(0xce4888), std::array<u32, 2>{0xb9400100, 0xd65f03c0}) &&
+        pair(At(0xce4880), LdrX8, 3, slot))
         g.text_language_slot = slot;
     // 880B10 / 880BA0 / 880A80: strnlen length and language-tag load of each name buffer.
     u64 a{}, b{}, full{};
