@@ -138,6 +138,7 @@ bool SupportsBuild(std::string_view build) {
 }
 
 Snapshot ReadSnapshot(const ReadFn& read, uint64_t base, bool build_matches) {
+  if (!Ported(Feature::Collection)) return {}; // echoes_build.h
   Snapshot out;
   if (!read || !build_matches || !base || base % 4)
     return out;

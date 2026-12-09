@@ -264,6 +264,7 @@ bool ValidateNativeFontBytes(const std::vector<uint8_t>& bytes,
 }
 
 NativeFonts ReadNativeFonts(const ReadFn &r, uint64_t b, bool build_matches) {
+  if (!Ported(Feature::Fonts)) return {}; // echoes_build.h
   NativeFonts out;
   if (!build_matches || !r || !b || b % 8)
     return out;

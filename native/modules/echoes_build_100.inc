@@ -4,5 +4,7 @@ inline constexpr std::array<Region, 0> Regions100{{
 }};
 inline constexpr std::array<Guard, 0> Guards100{{
 }};
+inline constexpr std::array<FieldRow, 0> Fields100{{
+}};
 inline constexpr std::array<uint8_t, 0> GuardBytes100{{
 }};

@@ -505,6 +505,7 @@ ReadCheckpointVisibility(const ReadFn &r, uint64_t base, bool build,
                          const MapEpochSource &source,
                          std::span<const NativeQuestMarkerQuest> catalog,
                          std::span<const NativeCheckpointGroup> groups) {
+  if (!Ported(Feature::Checkpoints)) return {}; // echoes_build.h
   CheckpointVisibilitySnapshot out;
   if (!r || !build || !base || base % 4096 || catalog.empty() ||
       catalog.size() > 128 || groups.size() > 4096)

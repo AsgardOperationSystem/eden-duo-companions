@@ -451,6 +451,7 @@ bool Build(const InventoryReadAssetFn &asset, const ReadFn &read, uint64_t base,
 bool LoadInventoryCatalog(const InventoryReadAssetFn &asset, const ReadFn &read,
                           uint64_t base, bool build_matches,
                           std::string_view root, InventoryCatalog &out) {
+  if (!Ported(Feature::InventoryCatalog)) return false; // echoes_build.h
   out = {};
   if (!asset || !read || !base || base % 4 || !build_matches || root.empty() ||
       root.size() > 32 || !Allowed(root) ||

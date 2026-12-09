@@ -128,6 +128,7 @@ bool Decode(const Sample& sample, InventorySnapshot& out) {
 } // namespace
 
 RupeeSnapshot ReadRupees(const ReadFn& read, uint64_t base, bool build_matches) {
+  if (!Ported(Feature::Rupees)) return {}; // echoes_build.h
   RupeeSnapshot out;
   if (!read || !build_matches || !base || base % 4) return out;
   for (const auto& guard : RupeeIdentityGuards) {
@@ -155,6 +156,7 @@ RupeeSnapshot ReadRupees(const ReadFn& read, uint64_t base, bool build_matches) 
 }
 
 InventorySnapshot ReadInventory(const ReadFn& read, uint64_t base, bool build_matches) {
+  if (!Ported(Feature::Inventory)) return {}; // echoes_build.h
   InventorySnapshot out;
   if (!read || !build_matches || !base || base % 4) return out;
   for (const auto& guard : InventoryIdentityGuards) {

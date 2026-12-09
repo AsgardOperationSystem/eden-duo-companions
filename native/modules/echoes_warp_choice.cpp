@@ -47,6 +47,7 @@ Frame Sample(const ReadFn& read,uint64_t base,const WarpMenuSnapshot& expected){
 }
 }
 WarpChoiceSnapshot ReadWarpChoice(const ReadFn& read,uint64_t base,bool build,const WarpMenuSnapshot& expected){
+  if (!Ported(Feature::WarpChoice)) return {}; // echoes_build.h
  WarpChoiceSnapshot out;
  if(!read||!build||!base||base%4096||base>UINT64_MAX-0x34268d0||!expected.valid||!expected.compatible||expected.state!=WarpMapState::ConfirmWarp||!expected.focus_warp||!expected.native_allowed||!expected.selectable)return out;
  try{

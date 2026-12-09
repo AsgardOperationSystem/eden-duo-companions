@@ -228,6 +228,7 @@ bool Decode(const Frame &f, MenuSnapshot &out) {
 }
 } // namespace
 MenuSnapshot ReadMenu(const ReadFn &r, uint64_t base, bool match) {
+  if (!Ported(Feature::Menu)) return {}; // echoes_build.h
   MenuSnapshot out;
   if (!r || !match || !base || base % 0x1000)
     return out;

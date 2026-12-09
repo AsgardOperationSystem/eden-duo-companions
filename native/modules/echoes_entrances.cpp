@@ -516,6 +516,7 @@ EntranceVisibilitySnapshot
 ReadEntranceVisibility(const ReadFn &read, uint64_t base, bool build,
                        const MapEpochSource &source,
                        const NativeEntranceCatalog &catalog) {
+  if (!Ported(Feature::Entrances)) return {}; // echoes_build.h
   EntranceVisibilitySnapshot out;
   if (!read || !build || !base || base % 4096 || catalog.icons.empty() ||
       catalog.icons.size() > 256 || catalog.field.size() > 16384)
