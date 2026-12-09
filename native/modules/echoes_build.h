@@ -108,7 +108,7 @@ enum class Feature : uint8_t {
   Landmarks, Entrances, Dungeon, DungeonIcons, WarpUnlocks, WarpMenu, WarpChoice,
   InventoryCatalog,
 };
-inline constexpr std::array<Feature, 1> Ported100{Feature::Collection};
+inline constexpr std::array<Feature, 2> Ported100{Feature::Collection, Feature::Context};
 inline bool Ported(Feature feature) noexcept {
   if (ActiveBuild() == GameBuild::V110) return true;
   for (const auto f : Ported100)

@@ -9,3 +9,103 @@ field	16cf8	14cf8	GameData	learned-Echo list cache: 1.0.0 main+2311900/2311500 r
 guard	398130	39c0b0	100	key -> native ID lookup (static map, guard byte, popcount bucket): 1.0.0 main+2311650 calls it per learned key
 guard	28daad4	331a084	100	native (key, ID) table head, byte-identical
 region	28daad4	331a084	2600	native (key, ID) table: 1.0.0 main+39c228 copies 0x2600 bytes = 1216 dense entries (1.1.0: 1225)
+# --- Native UI context (echoes_context.cpp) ---
+region	34bf070	3fefca0	18	UI component registry sentinel {prev, next, owner}: 1.0.0 main+247d160 compares against it where 1.1.0 main+24db1f0 does
+guard	24db1f0	247d160	100	registry walk: same function (masked match of all 64 words), sentinel 1.0.0 main+3fefca0
+guard	24f98e8	249b5d8	100	common visibility state machine open (state at owner+0x88, as 1.1.0): first 0x58 bytes identical
+guard	24f9940	249b630	100	common visibility state machine close: identical to 1.1.0's
+guard	24fb460	249d150	100	context guard window, masked match
+guard	24fb230	249cf20	100	context guard window, masked match
+guard	25264a0	24c8050	100	context guard window, masked match
+guard	2595c70	253653c	100	HeartGaugeList function after its type getter; 57/64 words, the prologue was compiled differently (sub sp,#0x50; str d8)
+region	3428800	3f5c4b8	8	state sub-object vtable at owner+0x80: 1.0.0 main+25fe5a0 stores it at owner+0x80 and 0xfefe at owner+0x88
+# Component vtables: the +0x70 slot points at a type getter (mov w0,#type; ret) with the same type as 1.1.0, the only such vtable near; wrappers (owner-0x20) from the constructors.
+region	341bf90	3f4fc90	88	HeartGaugeList vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	2595c68	2536534	8	HeartGaugeList type getter, 1.0.0 vtable+0x70
+region	3426f50	3f5ac08	8	HeartGaugeList wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	3413b80	3f47870	88	DoAction vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	24ff894	24a1574	8	DoAction type getter, 1.0.0 vtable+0x70
+region	3426750	3f5a408	8	DoAction wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	341b1b8	3f4eeb8	88	Title58 vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	2589040	2529970	8	Title58 type getter, 1.0.0 vtable+0x70
+region	3427610	3f5b2c8	8	Title58 wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	341a888	3f4e588	88	SystemMenu vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	2581680	2521ff0	8	SystemMenu type getter, 1.0.0 vtable+0x70
+region	3427f10	3f5bbc8	8	SystemMenu wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	3413318	3f47008	88	CommonDialog vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	24f69d8	24986d8	8	CommonDialog type getter, 1.0.0 vtable+0x70
+region	3428a10	3f5c6c8	8	CommonDialog wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	3412b80	3f46870	88	ScreenMainMenu vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	24eda50	248f7c0	8	ScreenMainMenu type getter, 1.0.0 vtable+0x70
+region	3426450	3f5a108	8	ScreenMainMenu wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	3415958	3f49648	88	FileOperate vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	252478c	24c645c	8	FileOperate type getter, 1.0.0 vtable+0x70
+region	3428010	3f5bcc8	8	FileOperate wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	3416e50	3f4ab40	88	MessageWindow vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	253ab90	24dba84	8	MessageWindow type getter, 1.0.0 vtable+0x70
+region	3426ad0	3f5a788	8	MessageWindow wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	341ebf0	3f528f0	88	MapMenu28 vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25c5c28	2566118	8	MapMenu28 type getter, 1.0.0 vtable+0x70
+region	34268d0	3f5a588	8	MapMenu28 wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	341afa8	3f4eca8	88	Throbber vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	2587210	2527b30	8	Throbber type getter, 1.0.0 vtable+0x70
+region	3428b90	3f5c848	8	Throbber wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	341b268	3f4ef68	88	Title4f vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	258a124	252aa44	8	Title4f type getter, 1.0.0 vtable+0x70
+region	34267d0	3f5a488	8	Title4f wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	341f3d8	3f53090	88	MiniMap vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25d8b04	2578414	8	MiniMap type getter, 1.0.0 vtable+0x70
+region	3426d50	3f5aa08	8	MiniMap wrapper, stored at owner-0x20 by its 1.0.0 constructor
+region	341b058	3f4ed58	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	2588334	2528c44	8	field component type getter, 1.0.0 vtable+0x70
+region	341af20	3f4ec20	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	2586e90	25277b0	8	field component type getter, 1.0.0 vtable+0x70
+region	34119c8	3f45678	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	24d8840	247ab2c	8	field component type getter, 1.0.0 vtable+0x70
+region	3412970	3f46660	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	24ed918	248f688	8	field component type getter, 1.0.0 vtable+0x70
+region	3412a20	3f46710	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	24ed9ec	248f75c	8	field component type getter, 1.0.0 vtable+0x70
+region	3412c30	3f46920	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	24eda88	248f7f8	8	field component type getter, 1.0.0 vtable+0x70
+region	3412ce0	3f469d0	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	24edaec	248f85c	8	field component type getter, 1.0.0 vtable+0x70
+region	3413000	3f46cf0	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	24efd2c	2491a7c	8	field component type getter, 1.0.0 vtable+0x70
+region	3414ec0	3f48bb0	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	2517ee0	24b9be0	8	field component type getter, 1.0.0 vtable+0x70
+region	34176c0	3f4b3b0	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	2543ae8	24e4a08	8	field component type getter, 1.0.0 vtable+0x70
+region	3417770	3f4b460	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	2543c40	24e4b60	8	field component type getter, 1.0.0 vtable+0x70
+region	341c368	3f50068	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	259a1e0	253ab60	8	field component type getter, 1.0.0 vtable+0x70
+region	341c428	3f50128	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	259aed8	253b858	8	field component type getter, 1.0.0 vtable+0x70
+region	341c4e8	3f501e8	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	259c118	253ca98	8	field component type getter, 1.0.0 vtable+0x70
+region	341ca60	3f50760	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25a0b20	2541400	8	field component type getter, 1.0.0 vtable+0x70
+region	341cbb0	3f508b0	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25a2e44	25436e4	8	field component type getter, 1.0.0 vtable+0x70
+region	341ccb8	3f509b8	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25a5214	2545ac4	8	field component type getter, 1.0.0 vtable+0x70
+region	341cd78	3f50a78	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25a6fe0	2547880	8	field component type getter, 1.0.0 vtable+0x70
+region	341d070	3f50d70	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25aaf50	254b818	8	field component type getter, 1.0.0 vtable+0x70
+region	341d338	3f51038	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25ab994	254c2c4	8	field component type getter, 1.0.0 vtable+0x70
+region	341d3f8	3f510f8	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25aecb0	254f610	8	field component type getter, 1.0.0 vtable+0x70
+region	341d4b8	3f511b8	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+guard	25affc4	25508d4	8	field component type getter, 1.0.0 vtable+0x70
+region	3427108	3f5adc0	88	field component vtable (slots up to +0x80: +0x28, +0x70 type getter, +0x78/+0x80 open/close, checked where the reader uses them)
+# DoAction prompt and the MessageWindow idle predicate.
+region	24ff250	24a0f30	4	DoAction vtable+0x28 slot target
+guard	24ff214	24a0f00	20	DoAction prompt: masked match, all 8 words, unique near
+guard	24ff430	24a1110	20	DoAction prompt: identical, same distance (0x1e0) from the +0x28 slot as in 1.1.0
+region	3416d28	3f4aa18	28	MessageWindow primary vtable: 1.0.0 main+260dd50 stores it at owner-8, +0x128 (the component vtable) at owner, wrapper main+3f5a788 at owner-0x20 ("MessageWindow.bflyt")
+guard	2539630	24da4ec	20	MessageWindow idle predicate (primary vtable+0x20 slot): same reads (+0x1070 index clamped 0..10, +0x80 vector, +0x300 child, child+0x28 state), clamp compiled with csel
+guard	2539650	24da510	20	MessageWindow idle predicate tail from ldr x8,[x8,#0x300], identical
+region	342b2f8	3f5ef90	28	message child vtables (child, child+0x20): 1.0.0 main+24dca40 stores both into one make_shared block and 0xfefe/0xfe at child+0x28

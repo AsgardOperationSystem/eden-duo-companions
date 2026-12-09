@@ -335,7 +335,7 @@ struct Frame {
 };
 bool FrameRead(const ReadFn &r, uint64_t base, Frame &f) {
   uint64_t sentinel{};
-  if (!At(base, 0x34bf070, sentinel) || sentinel % 8 ||
+  if (!At(base, Main(0x34bf070), sentinel) || sentinel % 8 ||
       !Bytes(r, sentinel, f.header.data(), 24))
     return false;
   uint64_t node = LE(f.header.data() + 8), previous = sentinel;
@@ -354,18 +354,18 @@ bool FrameRead(const ReadFn &r, uint64_t base, Frame &f) {
       return false;
     const uint64_t off = n.vt - base;
     for (size_t i = 0; i < std::size(Kinds); ++i)
-      if (Kinds[i].vt == off)
+      if (Main(Kinds[i].vt) == off)
         n.kind = static_cast<int>(i);
     const auto allowed =
         std::find_if(std::begin(FieldComponents), std::end(FieldComponents),
-                     [&](auto &x) { return x.vt == off; });
+                     [&](auto &x) { return Main(x.vt) == off; });
     n.allowed = allowed != std::end(FieldComponents);
     if (n.kind >= 0 || n.allowed) {
       const auto getter = n.kind >= 0 ? Kinds[n.kind].getter : allowed->getter;
       const auto code = n.kind >= 0 ? Kinds[n.kind].code : allowed->code;
       uint64_t at{}, expected{};
       if (!At(n.vt, 0x70, at) || !Q(r, at, n.getter) ||
-          !At(base, getter, expected) || n.getter != expected ||
+          !At(base, Main(getter), expected) || n.getter != expected ||
           !Bytes(r, n.getter, n.code.data(), 8) || !MatchSupportedGuard(n.code, code, getter))
         return false;
     }
@@ -373,7 +373,7 @@ bool FrameRead(const ReadFn &r, uint64_t base, Frame &f) {
       const auto &k = Kinds[n.kind];
       uint64_t expected{}, at{};
       if (n.owner < 0x20 || !Q(r, n.owner - 0x20, n.wrapper) ||
-          !At(base, k.wrapper, expected) || n.wrapper != expected)
+          !At(base, Main(k.wrapper), expected) || n.wrapper != expected)
         return false;
       if (std::any_of(f.nodes.begin(), f.nodes.end(),
                       [&](auto &old) { return old.kind == n.kind; }))
@@ -381,7 +381,9 @@ bool FrameRead(const ReadFn &r, uint64_t base, Frame &f) {
       if (k.state &&
           (!At(n.owner, 0x88, at) || !Bytes(r, at, n.state.data(), 3)))
         return false;
-      if (k.nested &&
+      // The nested state is only compared between two reads; its 1.0.0 place is
+      // not established, so 1.0.0 does not read it.
+      if (k.nested && ActiveBuild() == GameBuild::V110 &&
           (!At(n.owner, 0x1c8, at) || !Bytes(r, at, n.nested.data(), 3)))
         return false;
       if (k.vt == 0x341f3d8 || k.vt == 0x3413b80) {
@@ -390,11 +392,11 @@ bool FrameRead(const ReadFn &r, uint64_t base, Frame &f) {
         // field component identities; no unfamiliar state becomes harmless.
         uint64_t value{};
         if (!At(n.owner, 0x80, at) || !Q(r, at, value) ||
-            !At(base, 0x3428800, expected) || value != expected ||
+            !At(base, Main(0x3428800), expected) || value != expected ||
             !At(n.vt, 0x78, at) || !Q(r, at, value) ||
-            !At(base, 0x24f98e8, expected) || value != expected ||
+            !At(base, Main(0x24f98e8), expected) || value != expected ||
             !At(n.vt, 0x80, at) || !Q(r, at, value) ||
-            !At(base, 0x24f9940, expected) || value != expected)
+            !At(base, Main(0x24f9940), expected) || value != expected)
           return false;
       }
     }
@@ -408,17 +410,17 @@ bool FrameRead(const ReadFn &r, uint64_t base, Frame &f) {
   if(prompt!=f.nodes.end()&&prompt->state==std::array<uint8_t,3>{2,1,0xfe}) {
     for(const auto& g:PromptGuards) {
       uint64_t at{};std::array<uint8_t,32> bytes{};
-      if(!At(base,g.offset,at)||!Bytes(r,at,bytes.data(),bytes.size())||!MatchSupportedGuard(bytes,g.bytes,g.offset))return false;
+      if(!At(base,Main(g.offset),at)||!Bytes(r,at,bytes.data(),bytes.size())||!MatchSupportedGuard(bytes,g.bytes,g.offset))return false;
     }
     uint64_t at{},value{},expected{};
-    if(!At(prompt->vt,0x28,at)||!Q(r,at,value)||!At(base,0x24ff250,expected)||value!=expected)return false;
+    if(!At(prompt->vt,0x28,at)||!Q(r,at,value)||!At(base,Main(0x24ff250),expected)||value!=expected)return false;
     const auto message=std::find_if(f.nodes.begin(),f.nodes.end(),[](const auto& n){return n.kind>=0&&Kinds[size_t(n.kind)].vt==0x3416e50;});
     if(message==f.nodes.end())return true; // Missing idle authority remains Unknown.
     auto& o=f.message;
     if(message->owner<8)return false;
     o.primary=message->owner-8;
-    if(!Q(r,o.primary,value)||!At(base,0x3416d28,expected)||value!=expected||
-       !At(base,0x3416d28+0x20,at)||!Q(r,at,value)||!At(base,0x2539630,expected)||value!=expected)return false;
+    if(!Q(r,o.primary,value)||!At(base,Main(0x3416d28),expected)||value!=expected||
+       !At(base,Main(0x3416d28+0x20),at)||!Q(r,at,value)||!At(base,Main(0x2539630),expected)||value!=expected)return false;
     std::array<uint8_t,4> index{};std::array<uint8_t,24> vector{};
     if(!At(o.primary,0x1070,at)||!Bytes(r,at,index.data(),index.size())||
        !At(o.primary,0x80,at)||!Bytes(r,at,vector.data(),vector.size()))return false;
@@ -428,8 +430,8 @@ bool FrameRead(const ReadFn &r, uint64_t base, Frame &f) {
        (o.capacity-o.vector)%16||(o.capacity-o.vector)/16>32||o.index>10||o.index>=(o.end-o.vector)/16)return false;
     if(!At(o.vector,uint64_t(o.index)*16,at)||!Q(r,at,o.widget)||!o.widget||o.widget%8||
        !At(o.widget,0x300,at)||!Q(r,at,o.child)||!o.child||o.child%8||
-       !Q(r,o.child,value)||!At(base,0x342b2f8,expected)||value!=expected||
-       !At(o.child,0x20,at)||!Q(r,at,value)||!At(base,0x342b318,expected)||value!=expected||
+       !Q(r,o.child,value)||!At(base,Main(0x342b2f8),expected)||value!=expected||
+       !At(o.child,0x20,at)||!Q(r,at,value)||!At(base,Main(0x342b318),expected)||value!=expected||
        !At(o.child,0x28,at)||!Bytes(r,at,o.state.data(),o.state.size()))return false;
     o.known=true;
     // Original2539630 is the native current-message-state==0 idle predicate.
@@ -545,14 +547,14 @@ ContextSnapshot ReadContext(const ReadFn &r, uint64_t base, bool match) {
     for (const auto &g : IdentityGuards) {
       uint64_t at{};
       std::array<uint8_t, 256> b{};
-      if (!At(base, g.offset, at) || !Bytes(r, at, b.data(), b.size()) ||
+      if (!At(base, Main(g.offset), at) || !Bytes(r, at, b.data(), b.size()) ||
           !MatchSupportedGuard(b, g.bytes, g.offset))
         return out;
     }
     for (const auto &g : ContextGuards) {
       uint64_t at{};
       std::array<uint8_t, 256> b{};
-      if (!At(base, g.offset, at) || !Bytes(r, at, b.data(), b.size()) ||
+      if (!At(base, Main(g.offset), at) || !Bytes(r, at, b.data(), b.size()) ||
           !MatchSupportedGuard(b, g.bytes, g.offset))
         return out;
     }
