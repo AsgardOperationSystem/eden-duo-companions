@@ -3,12 +3,13 @@
  "type": "dual-screen-mod",
  "title_id": "01005CA01580E000",
  "name": "Persona 5 Royal live companion",
- "version": "1.1.0",
+ "version": "1.1.0+asgard.1",
  "requires_module": true,
  "module": {
   "abi": 1,
   "build_ids": [
-   "D4B150B29A931CD381E2A30318FC299F2B0EE36D000000000000000000000000"
+   "D4B150B29A931CD381E2A30318FC299F2B0EE36D000000000000000000000000",
+   "708BCACA873EA32BD82E00E83A1E26BEA97E7C88000000000000000000000000"
   ],
   "libraries": {
    "linux-x86_64": {
