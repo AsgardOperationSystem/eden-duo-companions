@@ -548,6 +548,7 @@ if(BUILD_TESTING AND NOT ANDROID)
         SOURCES p5r_recipes_test.cpp p5r_recipes.h p5r_romfs_assets.cpp
         INCLUDE_DIRECTORIES "${EDEN_SOURCE_ROOT}/externals/stb"
         COMPILE_OPTIONS -O2)
+    dsmod_add_test(dsmod-p5r-build-id SOURCES p5r_build_id_test.cpp p5r_build.h)
     dsmod_add_test(dsmod-p5r-font SOURCES p5r_font_test.cpp p5r_font.h)
     dsmod_add_test(dsmod-p5r-map-overlay SOURCES p5r_map_overlay_test.cpp p5r_map_overlay.h)
     dsmod_add_test(dsmod-p5r-dialogue
