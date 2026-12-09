@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "core/mods/modules/dsmod_module_sdk.h"
+#include "p5r_build.h"
 #include "p5r_dialogue_reader.h"
 #include "p5r_social_reader.h"
 
@@ -182,11 +183,21 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
     Roots r;
     auto match = [&](u64 at, const auto& words) {
         std::array<u32, std::tuple_size_v<std::decay_t<decltype(words)>>> got{};
-        return InMain(main_base, main_size, main_base + at, sizeof(got)) &&
-               read(main_base + at, got.data(), sizeof(got)) && got == words;
+        const u64 pc = p5r_build::At(at);
+        if (!InMain(main_base, main_size, main_base + pc, sizeof(got)) ||
+            !read(main_base + pc, got.data(), sizeof(got)))
+            return false;
+        // `at` and the words are D4B1's; compare with the running build's (p5r_build.h).
+        for (size_t i = 0; i < got.size(); ++i)
+            if (got[i] != p5r_build::Expect(at + 4 * i, words[i]))
+                return false;
+        return true;
     };
     auto slot = [&](u64 pc, u32 adrp, u32 access, u32 expected, unsigned scale, u64& dst) {
-        return Global(main_base, main_size, main_base + pc, adrp, access, expected, scale, dst);
+        // The words come from the D4B1 match lists: the running build's own (p5r_build::Expect).
+        return Global(main_base, main_size, main_base + p5r_build::At(pc),
+                      p5r_build::Expect(pc, adrp), p5r_build::Expect(pc + 4, access), expected,
+                      scale, dst);
     };
     constexpr u32 LdrX8 = 0xf9400108, LdrX0 = 0xf9400100, AddX9 = 0x91000129, AddX22 = 0x910002d6;
     if (!match(code::NameGetter, code::Name) || !match(code::MemberGetter, code::Member) ||
@@ -682,11 +693,21 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
     Roots r;
     auto match = [&](u64 at, const auto& words) {
         std::array<u32, std::tuple_size_v<std::decay_t<decltype(words)>>> got{};
-        return InMain(main_base, main_size, main_base + at, sizeof(got)) &&
-               read(main_base + at, got.data(), sizeof(got)) && got == words;
+        const u64 pc = p5r_build::At(at);
+        if (!InMain(main_base, main_size, main_base + pc, sizeof(got)) ||
+            !read(main_base + pc, got.data(), sizeof(got)))
+            return false;
+        // `at` and the words are D4B1's; compare with the running build's (p5r_build.h).
+        for (size_t i = 0; i < got.size(); ++i)
+            if (got[i] != p5r_build::Expect(at + 4 * i, words[i]))
+                return false;
+        return true;
     };
     auto slot = [&](u64 pc, u32 adrp, u32 access, u32 expected, unsigned scale, u64& dst) {
-        return Global(main_base, main_size, main_base + pc, adrp, access, expected, scale, dst);
+        // The words come from the D4B1 match lists: the running build's own (p5r_build::Expect).
+        return Global(main_base, main_size, main_base + p5r_build::At(pc),
+                      p5r_build::Expect(pc, adrp), p5r_build::Expect(pc + 4, access), expected,
+                      scale, dst);
     };
     u64 map_table{};
     if (!match(code::NameGetter, code::Name) || !match(code::TableGetter, code::Table) ||
@@ -953,11 +974,21 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
     Roots r;
     auto match = [&](u64 at, const auto& words) {
         std::array<u32, std::tuple_size_v<std::decay_t<decltype(words)>>> got{};
-        return InMain(main_base, main_size, main_base + at, sizeof(got)) &&
-               read(main_base + at, got.data(), sizeof(got)) && got == words;
+        const u64 pc = p5r_build::At(at);
+        if (!InMain(main_base, main_size, main_base + pc, sizeof(got)) ||
+            !read(main_base + pc, got.data(), sizeof(got)))
+            return false;
+        // `at` and the words are D4B1's; compare with the running build's (p5r_build.h).
+        for (size_t i = 0; i < got.size(); ++i)
+            if (got[i] != p5r_build::Expect(at + 4 * i, words[i]))
+                return false;
+        return true;
     };
     auto slot = [&](u64 pc, u32 adrp, u32 access, u32 expected, unsigned scale, u64& dst) {
-        return Global(main_base, main_size, main_base + pc, adrp, access, expected, scale, dst);
+        // The words come from the D4B1 match lists: the running build's own (p5r_build::Expect).
+        return Global(main_base, main_size, main_base + p5r_build::At(pc),
+                      p5r_build::Expect(pc, adrp), p5r_build::Expect(pc + 4, access), expected,
+                      scale, dst);
     };
     u64 count_slot{};
     if (!match(code::Sort, code::SortWords) || !match(code::SortCount, code::CountWords) ||

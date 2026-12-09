@@ -25,6 +25,7 @@
 #include <string>
 
 #include "core/mods/modules/dsmod_module_sdk.h"
+#include "p5r_build.h"
 #include "p5r_dialogue_reader.h"
 
 namespace p5r_persona {
@@ -290,19 +291,21 @@ bool Resolve(Read&& read, u64 base, u64 size, Roots& out) {
     std::array<u32, 6> slot_use{};
     if (words(0x987c14, help) && help[2] == 0xb860da68 &&
         Global(base, size, base + 0x987c14, help[0], help[1], 0x91000273, 0, r.help_handles) &&
-        words(0xee41f8, slots) &&
-        Global(base, size, base + 0xee41f8, slots[0], slots[1], 0x91000108, 0, r.message_slots) &&
-        words(0xee4204, slot_use) && slot_use[0] == 0x93407c89 && slot_use[1] == 0x8b091908 &&
+        words(p5r_build::At(0xee41f8), slots) &&
+        Global(base, size, base + p5r_build::At(0xee41f8), slots[0], slots[1], 0x91000108, 0,
+               r.message_slots) &&
+        words(p5r_build::At(0xee4204), slot_use) && slot_use[0] == 0x93407c89 && slot_use[1] == 0x8b091908 &&
         slot_use[2] == 0xf9402508) {
     } else {
         r.help_handles = r.message_slots = 0;
     }
     // Skill icon tables: EC4A48 adrp x9; add x9,x9,#kinds / EC4CC0 adrp x8; add x8,x8,#cells.
     std::array<u32, 2> kinds{}, cells{};
-    if (!words(0xec4a48, kinds) ||
-        !Global(base, size, base + 0xec4a48, kinds[0], kinds[1], 0x91000129, 0, r.icon_kinds) ||
-        !words(0xec4cc0, cells) ||
-        !Global(base, size, base + 0xec4cc0, cells[0], cells[1], 0x91000108, 0, r.icon_cells))
+    const u64 kinds_at = p5r_build::At(0xec4a48), cells_at = p5r_build::At(0xec4cc0);
+    if (!words(kinds_at, kinds) ||
+        !Global(base, size, base + kinds_at, kinds[0], kinds[1], 0x91000129, 0, r.icon_kinds) ||
+        !words(cells_at, cells) ||
+        !Global(base, size, base + cells_at, cells[0], cells[1], 0x91000108, 0, r.icon_cells))
         r.icon_kinds = r.icon_cells = 0;
     // Active skill rows (89B520) and the bit-flag table pointer array (8821E0: adrp x9 at 882214).
     std::array<u32, 2> flags{};
@@ -314,14 +317,15 @@ bool Resolve(Read&& read, u64 base, u64 size, Roots& out) {
         for (const auto& f : list) {
             u64 h = dsmod_sdk::Fnv1a64Basis;
             std::array<u8, 0x200> chunk{};
+            const u64 at = p5r_build::At(f.offset);
             for (u64 off = 0; off < f.size; off += chunk.size()) {
                 const u64 n = std::min<u64>(chunk.size(), f.size - off);
-                if (!InMain(base, size, base + f.offset + off, n) ||
-                    !read(base + f.offset + off, chunk.data(), n))
+                if (!InMain(base, size, base + at + off, n) ||
+                    !read(base + at + off, chunk.data(), n))
                     return false;
                 h = dsmod_sdk::Fnv1a64(chunk.data(), n, h);
             }
-            if (h != f.hash)
+            if (h != p5r_build::FingerprintHash(f.offset, f.hash))
                 return false;
         }
         return true;
@@ -332,16 +336,17 @@ bool Resolve(Read&& read, u64 base, u64 size, Roots& out) {
     for (const auto& f : Fingerprints) {
         u64 h = dsmod_sdk::Fnv1a64Basis;
         std::array<u8, 0x200> chunk{};
+        const u64 at = p5r_build::At(f.offset);
         for (u64 off = 0; off < f.size && r.derived; off += chunk.size()) {
             const u64 n = std::min<u64>(chunk.size(), f.size - off);
-            if (!InMain(base, size, base + f.offset + off, n) ||
-                !read(base + f.offset + off, chunk.data(), n)) {
+            if (!InMain(base, size, base + at + off, n) ||
+                !read(base + at + off, chunk.data(), n)) {
                 r.derived = false;
                 break;
             }
             h = dsmod_sdk::Fnv1a64(chunk.data(), n, h);
         }
-        if (h != f.hash)
+        if (h != p5r_build::FingerprintHash(f.offset, f.hash))
             r.derived = false;
         if (!r.derived)
             break;

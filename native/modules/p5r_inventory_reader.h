@@ -29,6 +29,7 @@
 // Help text      987D30: category -> handle slot (1DED4B0) -> handle (1DED134) -> message
 //                object [231A7D8 + h*0x40 + 0x48] -> BMD; message index = id & 0xFFF.
 #include "core/mods/modules/dsmod_module_sdk.h"
+#include "p5r_build.h"
 #include "p5r_dialogue_reader.h"
 
 #include <algorithm>
@@ -303,8 +304,9 @@ bool Resolve(Read read, u64 main, u64 size, Roots& r) {
     r.help_base = help_base;
     // EE3FF0: adrp x8 ; add x8,x8,#imm ; sxtw ; add x8,x8,x9,lsl #6 ; ldr x8,[x8,#0x48]
     std::array<u32, 7> pw{};
-    if (!code(0xee3ff0, pw) || pw[2] != 0x93407c09 || pw[3] != 0x8b091908 || pw[4] != 0xf9402508 ||
-        pw[5] != 0xf9400508 || !page_imm(0xee3ff0, pw[0], pw[1], Imm, 0x91000108, 0, r.msg_pool))
+    const u64 pool_at = p5r_build::At(0xee3ff0);
+    if (!code(pool_at, pw) || pw[2] != 0x93407c09 || pw[3] != 0x8b091908 || pw[4] != 0xf9402508 ||
+        pw[5] != 0xf9400508 || !page_imm(pool_at, pw[0], pw[1], Imm, 0x91000108, 0, r.msg_pool))
         return false;
     // 88BD44..88BD9C: gun-name suffix tables (char*[language]) for Iwai levels 1..8, in the
     // order the level jump (15EA524) selects x20, x22, x23 .. x28.
@@ -322,9 +324,9 @@ bool Resolve(Read read, u64 main, u64 size, Roots& r) {
     // EC4AC0: cmp w0,#0x9f ; b.ls ; mov w0,#0xffff ; ret ; mov w8,w0 ; adrp x9 ; add x9 ; lsl ;
     // ldrh
     std::array<u32, 10> iw{};
-    if (!code(0xec4ac0, iw) || iw[0] != 0x71027c1f || iw[4] != 0x2a0003e8 || iw[7] != 0xd37ef508 ||
+    if (!code(p5r_build::At(0xec4ac0), iw) || iw[0] != 0x71027c1f || iw[4] != 0x2a0003e8 || iw[7] != 0xd37ef508 ||
         iw[8] != 0x78686920 ||
-        !page_imm(0xec4ad4, iw[5], iw[6], Imm, 0x91000129, 0, r.icon_table) ||
+        !page_imm(p5r_build::At(0xec4ad4), iw[5], iw[6], Imm, 0x91000129, 0, r.icon_table) ||
         !InMain(main, size, r.icon_table, 4 * 0xa0))
         return false;
     if (!name_getter(main + 0x89bd30, r.persona_names))
@@ -352,10 +354,11 @@ bool Resolve(Read read, u64 main, u64 size, Roots& r) {
         return false;
     // Text language / name order (the same getters the dialogue reader uses).
     std::array<u32, 4> lw{};
-    if (!code(0xce4880, lw) || lw[2] != 0xb9400100 || lw[3] != 0xd65f03c0 ||
-        !page_imm(0xce4880, lw[0], lw[1], Imm, 0xf9400108, 3, r.text_language_slot) ||
-        !code(0xce1a10, lw) || lw[2] != 0xb9400100 || lw[3] != 0xd65f03c0 ||
-        !page_imm(0xce1a10, lw[0], lw[1], Imm, 0xf9400108, 3, r.order_language_slot))
+    const u64 text_at = p5r_build::At(0xce4880), order_at = p5r_build::At(0xce1a10);
+    if (!code(text_at, lw) || lw[2] != 0xb9400100 || lw[3] != 0xd65f03c0 ||
+        !page_imm(text_at, lw[0], lw[1], Imm, 0xf9400108, 3, r.text_language_slot) ||
+        !code(order_at, lw) || lw[2] != 0xb9400100 || lw[3] != 0xd65f03c0 ||
+        !page_imm(order_at, lw[0], lw[1], Imm, 0xf9400108, 3, r.order_language_slot))
         return false;
     r.ok = true;
     return true;

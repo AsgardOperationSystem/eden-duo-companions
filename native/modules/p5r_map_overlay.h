@@ -25,6 +25,7 @@
 #include <limits>
 
 #include "core/mods/modules/dsmod_module_sdk.h"
+#include "p5r_build.h"
 namespace p5r_map_overlay {
 using namespace dsmod_sdk::int_types;
 constexpr unsigned MaxParts = 256;
@@ -94,7 +95,7 @@ bool Sample(Read&& read, u64 main, u64 main_size, u64 field, u64 ctx, std::uint1
         return false;
     u64 building_blob{}, building_rows{};
     std::uint32_t building_count{}, building_offset{};
-    if (get(main, BuildingTable, building_blob) && building_blob &&
+    if (get(main, p5r_build::At(BuildingTable), building_blob) && building_blob &&
         get(building_blob, 0x10, building_offset) &&
         get(building_blob + building_offset, 8, building_count) && building_count <= MaxBuildings)
         building_rows = building_blob + building_offset + 0x10;

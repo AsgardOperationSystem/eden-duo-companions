@@ -22,6 +22,7 @@
 #include <vector>
 #include "core/mods/dsmod_module_abi.h"
 #include "core/mods/dsmod_module_extensions.h"
+#include "p5r_build.h"
 #include "p5r_data2_reader.h"
 #include "p5r_romfs_local.h"
 #include "p5r_social_menu_reader.h"
@@ -62,6 +63,10 @@ struct Host {
     std::map<std::string, int64_t> nums;
     std::map<std::string, double> floats;
     std::map<std::string, std::string> texts;
+    std::vector<std::string> logs;
+    // 1.0.0 (708B) host: the accessor words reset() installs sit at their 1.0.0 offsets
+    // (p5r_build::AtFor).
+    bool v100 = false;
     U base = 0x80400000, units = 0x226ee60, money = 0x22725cc, date = 0x22162c8, scene = 0x22c9160;
     U task = 0x90000000, ctx = 0x90000100, dateptr = 0x90000200;
     U fieldtask = 0x90001000, fieldctx = 0x90002000;
@@ -79,6 +84,7 @@ struct Host {
             ram[at + i] = p[i];
     }
     void code(U pc, std::initializer_list<uint32_t> words) {
+        pc = p5r_build::AtFor(v100 ? p5r_build::Build::V100 : p5r_build::Build::V102, pc);
         for (auto w : words) {
             put(base + pc, w);
             pc += 4;
@@ -122,6 +128,9 @@ struct Host {
         api.is_mapped = mapped;
         api.read_memory = read;
         api.read_romfs = LocalRomfs;
+        api.log = [](void* p, uint32_t, const char* line) {
+            static_cast<Host*>(p)->logs.emplace_back(line ? line : "");
+        };
         api.write_memory = [](void* p, U, const void*, size_t) -> EdenDsmodBool {
             ++static_cast<Host*>(p)->writes;
             return 0;
@@ -2499,6 +2508,56 @@ void PackageConfigTests(const EdenDsmodModuleApi* m) {
     m->destroy(r);
 }
 
+// 1.0.0 (708B): the core accessors at their 1.0.0 offsets (scene CE5740 -> CE5550, field-task
+// getter AD0EB0 -> AD0DC0, message table EDCD18 -> EDCB28 and index EDCDBC -> EDCBCC; their
+// ADRP pages do not change), the host passing the whole id or Peanuts' 8-byte prefix. The real
+// 1.0.0 main is checked by p5r_build_test.cpp.
+void V100Tests(const EdenDsmodModuleApi* m) {
+    using p5r_build::AtFor;
+    using p5r_build::Build;
+    check(AtFor(Build::V100, 0xce5740) == 0xce5550 && AtFor(Build::V100, 0xad0eb0) == 0xad0dc0 &&
+              AtFor(Build::V100, 0xedcd18) == 0xedcb28 &&
+              AtFor(Build::V100, 0xedcdbc) == 0xedcbcc &&
+              AtFor(Build::V102, 0xce5740) == 0xce5740,
+          "1.0.0 core offsets");
+    const uint8_t full[20] = {0x70, 0x8b, 0xca, 0xca, 0x87, 0x3e, 0xa3, 0x2b, 0xd8, 0x2e,
+                              0x00, 0xe8, 0x3a, 0x1e, 0x26, 0xbe, 0xa9, 0x7e, 0x7c, 0x88};
+    for (const bool prefix_only : {false, true}) {
+        Host h;
+        h.v100 = true;
+        h.reset();
+        std::memset(h.api.build_id, 0, sizeof(h.api.build_id));
+        std::memcpy(h.api.build_id, full, prefix_only ? 8 : 20);
+        void* r = OpenAll(m->create(&h.api, "{}"));
+        check(r, "create on 1.0.0");
+        m->sample(r, &h.api);
+        check(h.nums["live.ready"] == 1, "1.0.0 valid sample");
+        check(h.nums["live.money"] == 87398, "1.0.0 money");
+        check(h.nums["party.0.level"] == 14, "1.0.0 Joker level");
+        check(h.texts["live.date"] == "5/13 FRI  Evening", "1.0.0 calendar");
+        check(h.nums["field.major"] == 3 && h.nums["field.minor"] == 2, "1.0.0 field");
+        bool logged = false;
+        for (const auto& line : h.logs)
+            logged |= line.starts_with("P5R resolve: build 1.0.0;");
+        check(logged, "1.0.0 resolve log");
+        m->destroy(r);
+    }
+    // Untranslated: the same words at their D4B1 offsets do not resolve on a 1.0.0 host.
+    Host wrong;
+    wrong.reset();
+    std::memset(wrong.api.build_id, 0, sizeof(wrong.api.build_id));
+    std::memcpy(wrong.api.build_id, full, 20);
+    void* w = OpenAll(m->create(&wrong.api, "{}"));
+    check(w, "create on 1.0.0 (D4B1 layout)");
+    m->sample(w, &wrong.api);
+    check(wrong.nums["live.ready"] != 1, "D4B1 offsets refused on 1.0.0");
+    m->destroy(w);
+    // A prefix of neither build is refused by create.
+    Host other;
+    other.api.build_id[0] ^= 1;
+    check(!m->create(&other.api, "{}"), "create refuses other builds");
+    p5r_build::Select(Build::V102);
+}
 int main() {
     // The game-text checks read the player's own romfs (P5R_ROMFS); without one the test is
     // skipped (exit code 77 = CTest SKIP_RETURN_CODE).
@@ -2510,7 +2569,20 @@ int main() {
         eden_dsmod_get_module(EDEN_DSMOD_MODULE_ABI_VERSION, EDEN_DSMOD_MODULE_ABI_HASH);
     check(m, "export");
     check(!eden_dsmod_get_module(99, EDEN_DSMOD_MODULE_ABI_HASH), "wrong ABI");
-    check(!m->supports_build("708BCACA873EA32B"), "wrong BID");
+    // Both builds, as the whole 20-byte id (bare or zero-padded to 64 digits) or as the 8-byte
+    // prefix Peanuts' runtime knows (bare or padded); anything else is refused.
+    for (const char* id : {"D4B150B29A931CD381E2A30318FC299F2B0EE36D",
+                           "D4B150B29A931CD381E2A30318FC299F2B0EE36D000000000000000000000000",
+                           "d4b150b29a931cd3", "D4B150B29A931CD3000000000000000000000000",
+                           "708BCACA873EA32BD82E00E83A1E26BEA97E7C88",
+                           "708BCACA873EA32BD82E00E83A1E26BEA97E7C88000000000000000000000000",
+                           "708BCACA873EA32B", "708bcaca873ea32b000000000000000000000000"})
+        check(m->supports_build(id), "supported build id");
+    for (const char* id : {"708BCACA873EA32", "708BCACA873EA32C", "0123456789ABCDEF",
+                           "708BCACA873EA32BD82E00E83A1E26BEA97E7C89", "D4B150B29A931CD3FF",
+                           "708BCACA873EA32BD82E00E83A1E26BEA97E7C8800000000000000000000000001",
+                           "", "708BCACA873EA32G"})
+        check(!m->supports_build(id), "wrong BID");
     Host h;
     void* r = OpenAll(m->create(&h.api, "{}"));
     check(r, "create");
@@ -3325,6 +3397,7 @@ int main() {
               "a mismatched name accessor only disables that substitution");
     }
     Battle2Tests(m, h);
+    V100Tests(m);
     std::cout
         << "PASS public ABI synthetic reader tests (matched accessor words; synthetic data)\n";
 }

@@ -40,6 +40,7 @@
 #include <limits>
 
 #include "core/mods/modules/dsmod_module_sdk.h"
+#include "p5r_build.h"
 
 namespace p5r_battle2 {
 using namespace dsmod_sdk::int_types;
@@ -84,18 +85,19 @@ constexpr u64 EnemyTablePtr = 0x220a188, AffinityTablePtr = 0x220a198, ElementOr
 template <class Read>
 bool Fingerprint(Read&& read, u64 main, u64 main_size) {
     for (const auto& f : Code) {
-        if (f.offset + f.size > main_size)
+        const u64 at = p5r_build::At(f.offset); // D4B1 offset in the running build
+        if (at + f.size > main_size)
             return false;
         u64 h = dsmod_sdk::Fnv1a64Basis;
         std::array<u8, 0x100> chunk{};
         for (u64 done = 0; done < f.size;) {
             const u64 n = f.size - done < chunk.size() ? f.size - done : chunk.size();
-            if (!read(main + f.offset + done, chunk.data(), static_cast<std::size_t>(n)))
+            if (!read(main + at + done, chunk.data(), static_cast<std::size_t>(n)))
                 return false;
             h = dsmod_sdk::Fnv1a64(chunk.data(), n, h);
             done += n;
         }
-        if (h != f.hash)
+        if (h != p5r_build::FingerprintHash(f.offset, f.hash))
             return false;
     }
     return true;

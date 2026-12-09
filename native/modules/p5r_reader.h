@@ -48,6 +48,7 @@
 #include "core/mods/modules/dsmod_module_sdk.h"
 #include "p5r_analyze_reader.h"
 #include "p5r_battle2_reader.h"
+#include "p5r_build.h"
 #include "p5r_bgm_reader.h"
 #include "p5r_data2_reader.h"
 #include "p5r_dialogue_reader.h"
@@ -78,11 +79,8 @@ namespace p5r_module {
 
 using namespace dsmod_sdk::int_types;
 inline constexpr u64 TitleId = 0x01005CA01580E000;
-inline constexpr std::string_view BuildId =
-    "D4B150B29A931CD381E2A30318FC299F2B0EE36D000000000000000000000000";
-inline constexpr std::array<u8, 32> BuildBytes{0xd4, 0xb1, 0x50, 0xb2, 0x9a, 0x93, 0x1c,
-                                               0xd3, 0x81, 0xe2, 0xa3, 0x03, 0x18, 0xfc,
-                                               0x29, 0x9f, 0x2b, 0x0e, 0xe3, 0x6d};
+// Supported builds (1.0.2 D4B1, 1.0.0 708B) and the D4B1 -> running-build offset map:
+// p5r_build.h. Every main code/rodata offset below and in the p5r_*_reader.h files is D4B1's.
 inline constexpr size_t PartySize = 4;
 inline constexpr u64 UnitStride = 0x2a0;
 // Party unit ids 1..10 (protagonist .. Kasumi). Names come from the game's NAME.TBL

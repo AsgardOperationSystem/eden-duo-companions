@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "core/mods/modules/dsmod_module_sdk.h"
+#include "p5r_build.h"
 
 namespace p5r_bgm {
 using namespace dsmod_sdk::int_types;
@@ -91,6 +92,11 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
     std::array<u32, 6> fader{}, pack_use{};
     std::array<u32, 5> voice{};
     std::array<u32, 4> voice_start{};
+    // D4B1 offsets in the running build (p5r_build.h).
+    const u64 PlayFn = p5r_build::At(detail::PlayFn), BgmStart = p5r_build::At(detail::BgmStart),
+              Fader = p5r_build::At(detail::Fader), VoiceGetter = p5r_build::At(detail::VoiceGetter),
+              VoiceStart = p5r_build::At(detail::VoiceStart),
+              PackCode = p5r_build::At(detail::PackCode);
     auto code = [&](u64 at, auto& words) {
         return InMain(main_base, main_size, main_base + at, sizeof(words)) &&
                read(main_base + at, words.data(), sizeof(words));

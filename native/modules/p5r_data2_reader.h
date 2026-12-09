@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "core/mods/modules/dsmod_module_sdk.h"
+#include "p5r_build.h"
 #include "p5r_social_menu_reader.h"
 
 namespace p5r_data2 {
@@ -145,17 +146,19 @@ bool Resolve(Read&& read, u64 main_base, u64 main_size, Roots& out) {
     for (unsigned i = 0; i < code::Count; ++i) {
         const auto& r = code::Ranges[i];
         buf.resize(r.size);
-        good[i] = InMain(main_base, main_size, main_base + r.at, r.size) &&
-                  read(main_base + r.at, buf.data(), r.size) &&
-                  dsmod_sdk::Fnv1a64(buf.data(), r.size) == r.hash;
+        const u64 at = p5r_build::At(r.at); // D4B1 offset in the running build
+        good[i] = InMain(main_base, main_size, main_base + at, r.size) &&
+                  read(main_base + at, buf.data(), r.size) &&
+                  dsmod_sdk::Fnv1a64(buf.data(), r.size) == p5r_build::FingerprintHash(r.at, r.hash);
     }
+    // Both take D4B1 offsets (literals only) and read the running build's.
     auto word = [&](u64 off) -> u32 {
         u32 w{};
-        return read(main_base + off, &w, 4) ? w : 0;
+        return read(main_base + p5r_build::At(off), &w, 4) ? w : 0;
     };
     auto slot = [&](u64 pc, u32 expected, unsigned scale, u64& dst) {
-        return Global(main_base, main_size, main_base + pc, word(pc), word(pc + 4), expected, scale,
-                      dst);
+        return Global(main_base, main_size, main_base + p5r_build::At(pc), word(pc), word(pc + 4),
+                      expected, scale, dst);
     };
     constexpr u32 LdrX8 = 0xf9400108, AddX8 = 0x91000108, AddX0 = 0x91000000, AddX9 = 0x91000129,
                   AddX10 = 0x9100014a, AddX12 = 0x9100018c, AddX25 = 0x91000339;
