@@ -303,6 +303,38 @@ struct Memory {
   }
   ContextSnapshot snapshot() { return ReadContext(fn(), Base, true); }
 };
+// The same game state as the 1.1.0 fake, laid out as game 1.0.0 (main A581406B...)
+// lays it out: every main place moves through the 1.0.0 table, pointers into main
+// move with it and the code there is the 1.0.0 code (echoes_build_100.inc). A main
+// place the table lacks is left out, as a reader on 1.0.0 cannot reach it.
+Memory To100(const Memory &m) {
+  constexpr uint64_t End = Base + 0x5000000;
+  auto in_main = [](uint64_t v) { return v >= Base && v < End; };
+  auto move = [](uint64_t v) {
+    const auto o = Main(v - Base);
+    return o == UnmappedOffset ? 0 : Base + o;
+  };
+  Memory out;
+  out.bytes.clear();
+  for (const auto &[a, v] : m.bytes) {
+    if (!in_main(a)) { out.bytes[a] = v; continue; }
+    if (const auto to = move(a)) out.bytes[to] = v;
+  }
+  for (const auto &[a, v] : std::map<uint64_t, uint8_t>(out.bytes)) {
+    if (a % 8) continue;
+    uint64_t q = 0; bool whole = true;
+    for (unsigned i = 0; i < 8 && whole; ++i) {
+      const auto j = out.bytes.find(a + i);
+      whole = j != out.bytes.end();
+      if (whole) q |= uint64_t(j->second) << (i * 8);
+    }
+    if (whole && in_main(q)) out.q(a, move(q));
+  }
+  for (const auto &g : detail::Guards100)
+    out.put(Base + g.v100, detail::GuardBytes100.data() + g.at, g.size);
+  out.nodes = m.nodes;
+  return out;
+}
 void expect(Memory &m, NativeContext c) {
   auto s = m.snapshot();
   assert(s.valid);
@@ -657,6 +689,44 @@ int main() {
     for (size_t i = 0; i < 129; ++i)
       m.add(0x3450000, 0, 0x1000, 0x123, 0, false);
     assert(!m.snapshot().valid);
+  }
+  {
+    // Game 1.0.0: the same states read through the 1.0.0 places.
+    SetActiveBuild(GameBuild::V100);
+    Memory field;field.field();
+    auto m=To100(field);
+    expect(m,NativeContext::FieldHud);
+    assert(!ReadContext(field.fn(),Base,true).compatible); // 1.1.0 code is not 1.0.0's
+    {auto t=m;t.bytes[Base+0x2536534]^=1;assert(!t.snapshot().valid);} // HeartGauge getter
+    {auto t=m;t.bytes[Base+0x247d160+4]^=1;assert(!t.snapshot().compatible);} // registry walk
+    {auto t=m;t.q(0x100020,Base+0x341bf90);expect(t,NativeContext::Unknown);} // a 1.1.0 vtable is no 1.0.0 component
+    // A component with no 1.0.0 place is unexpected, never FieldHud.
+    {Memory u;u.field();u.add(0x3450000,0x3450100,0x2595c68,0x40,0,false);auto t=To100(u);
+     t.q(0x100020+2*0x1000,Base+0x3f60000);expect(t,NativeContext::Unknown);}
+    Memory menu;menu.field();menu.state(0x100020,0);
+    const auto mini=menu.add(0x341f3d8,0x3426d50,0x25d8b04,0x44,0);
+    menu.q(mini+0x80,Base+0x3428800);
+    menu.q(Base+0x341f3d8+0x78,Base+0x24f98e8);
+    menu.q(Base+0x341f3d8+0x80,Base+0x24f9940);
+    menu.add(0x341ebf0,0x34268d0,0x25c5c28,0x28,2);
+    {auto t=To100(menu);expect(t,NativeContext::NativeMenu);
+     t.q(mini+0x80,Base+0x3428800);assert(!t.snapshot().valid);} // 1.1.0 state vtable
+    Memory talk;talk.field();
+    talk.add(0x3413b80,0x3426750,0x24ff894,2,2);
+    const auto message=talk.add(0x3416e50,0x3426ad0,0x253ab90,0x66,0,false);
+    constexpr uint64_t vector=0x600000,widget=0x610000,child=0x620000;
+    talk.q(message-8,Base+0x3416d28);talk.q(Base+0x3416d28+0x20,Base+0x2539630);
+    talk.q(message-8+0x1070,0);talk.q(message-8+0x80,vector);talk.q(message-8+0x88,vector+16);talk.q(message-8+0x90,vector+16);
+    talk.q(vector,widget);talk.q(widget+0x300,child);talk.q(child,Base+0x342b2f8);talk.q(child+0x20,Base+0x342b318);
+    const std::array<uint8_t,3> idle={0,14,0xfe};talk.put(child+0x28,idle.data(),idle.size());
+    auto t=To100(talk);
+    expect(t,NativeContext::FieldHud);
+    t.bytes[child+0x28]=1;expect(t,NativeContext::Unknown);t.bytes[child+0x28]=0;
+    for(const auto address:std::array<uint64_t,4>{Base+0x24a0f00,Base+0x24a1110,Base+0x24da4ec,Base+0x24da510}){
+      t.bytes[address]^=1;assert(!t.snapshot().valid);t.bytes[address]^=1;
+    }
+    expect(t,NativeContext::FieldHud);
+    SetActiveBuild(GameBuild::V110);
   }
   std::cout << "context adversarial cases passed\n";
 }
