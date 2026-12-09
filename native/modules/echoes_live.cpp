@@ -7,9 +7,9 @@
 
 namespace echoes {
 namespace {
-constexpr uint64_t TableOffset = 0x28daad4;
-constexpr size_t NativeCount = 1225;
-using NativeTable = std::array<uint8_t, NativeCount * 8>;
+constexpr uint64_t TableOffset = 0x28daad4; // 1.1.0; Main() gives the running build's
+// The table's entry count is the running build's NativeIdCount() (1225 / 1216).
+using NativeTable = std::vector<uint8_t>;
 uint32_t Le32(const uint8_t* p) {
   return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 |
          uint32_t(p[3]) << 24;
@@ -17,8 +17,9 @@ uint32_t Le32(const uint8_t* p) {
 bool Map(const NativeTable& table, const std::vector<uint32_t>& keys,
          std::vector<uint16_t>& ids) {
   std::vector<uint32_t> native_keys;
-  native_keys.reserve(NativeCount);
-  for (size_t i = 0; i < NativeCount; ++i) {
+  const size_t count = table.size() / 8;
+  native_keys.reserve(count);
+  for (size_t i = 0; i < count; ++i) {
     const auto* p = table.data() + i * 8;
     // The native table is dense: key, native ID, zero padding.
     if (Le32(p + 4) != i) return false;
@@ -40,17 +41,18 @@ LiveSnapshot ReadLive(const ReadFn& read, uint64_t base, bool build_matches) {
   LiveSnapshot out;
   const auto first = ReadSnapshot(read, base, build_matches);
   out.compatible = first.compatible;
-  if (!first.collection_valid || base > std::numeric_limits<uint64_t>::max() -
-      TableOffset - sizeof(NativeTable)) return out;
-  NativeTable table{}, again{};
-  if (!read(base + TableOffset, table.data(), table.size())) return out;
+  const uint64_t table_offset = Main(TableOffset);
+  NativeTable table(NativeIdCount() * 8), again(table.size());
+  if (!first.collection_valid || table_offset > std::numeric_limits<uint64_t>::max() - table.size() ||
+      base > std::numeric_limits<uint64_t>::max() - table_offset - table.size()) return out;
+  if (!read(base + table_offset, table.data(), table.size())) return out;
   std::vector<uint16_t> ids;
   if (!Map(table, first.keys, ids)) return out;
   auto selector = ReadSelector(read, base, build_matches);
   const auto final = ReadSnapshot(read, base, build_matches);
   if (!final.collection_valid || first.epoch_source != final.epoch_source ||
       first.keys != final.keys ||
-      !read(base + TableOffset, again.data(), again.size()) || table != again)
+      !read(base + table_offset, again.data(), again.size()) || table != again)
     return out;
   out.collection_valid = true;
   out.collection_source = first.epoch_source;

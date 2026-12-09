@@ -240,5 +240,64 @@ int main() {
     Check(!s.compatible && !s.collection_valid && s.learned_native_ids.empty(),
           "native table identity corruption refuses compatibility at the guard"); ++cases;
   }
+  // Game 1.0.0: the same collection where the 1.0.0 main keeps it (the ported
+  // table, echoes_build.h), with its 1216-entry native table, so an Echo's
+  // native ID is its 1.0.0 one. The 1.1.0 layout reads nothing there, and the
+  // 1.0.0 layout reads nothing as 1.1.0. Its selector is not ported yet.
+  {
+    constexpr uint64_t Table100 = Base + 0x331a084;
+    struct Game100 : Memory {
+      Game100() {
+        bytes.clear();
+        for (size_t i = 0; i < 1216; ++i) {
+          Put(Table100 + i * 8, 0x10000000 + i, 4); Put(Table100 + i * 8 + 4, i, 4);
+        }
+        for (const auto& guard : echoes::IdentityGuards) {
+          const auto ported = echoes::Guard100(guard.offset, guard.bytes.size());
+          Check(bool(ported), "every collection identity guard is ported");
+          for (size_t i = 0; i < ported->size; ++i) bytes[Base + ported->offset + i] = ported->bytes[i];
+        }
+        Put(Base + 0x3fed238, Access, 8); Put(Access + 0x10, Save, 8);
+        Put(Save + 0x14cf8, Collection, 8);
+        for (size_t i = 0; i < 32; ++i) bytes[Collection + i] = 0;
+        Put(Collection + 0x10, 2, 4); Put(Collection + 0x18, 0x12345678, 4);
+        Put(Collection + 32, Key100(1215), 4); Put(Collection + 36, Key100(40), 4);
+      }
+      uint32_t Key100(size_t id) const {
+        uint32_t key{};
+        for (size_t i = 0; i < 4; ++i) key |= uint32_t(bytes.at(Table100 + id * 8 + i)) << (8 * i);
+        return key;
+      }
+    };
+    std::vector<uint64_t> main_reads;
+    Game100 m;
+    const auto sample = [&] {
+      return echoes::ReadLive([&](uint64_t at, void* p, size_t n) {
+        if (at >= Base && at - Base < 0x4010000) main_reads.push_back(at - Base);
+        return m.Read(at, p, n);
+      }, Base, true);
+    };
+    Check(!sample().collection_valid, "the 1.0.0 layout reads nothing as 1.1.0");
+    echoes::SetActiveBuild(echoes::GameBuild::V100);
+    main_reads.clear();
+    const auto s = sample();
+    Check(s.compatible && s.collection_valid &&
+          s.learned_native_ids == std::vector<uint16_t>{1215, 40} &&
+          s.learned_crc_keys == std::vector<uint32_t>{m.Key100(1215), m.Key100(40)} &&
+          !s.favorite_valid && !s.selector.selector_valid,
+          "1.0.0: learned Echoes by their 1.0.0 native IDs; no favorites or selector there");
+    for (const auto at : main_reads)
+      Check(std::any_of(echoes::detail::Regions100.begin(), echoes::detail::Regions100.end(),
+              [&](const auto& r) { return at >= r.v100 && at - r.v100 < r.size; }),
+            "1.0.0 reads only main places the ported table names");
+    Memory old_layout;
+    Check(!echoes::ReadLive([&](uint64_t at, void* p, size_t n) { return old_layout.Read(at, p, n); },
+                            Base, true).compatible,
+          "the 1.1.0 layout is not taken for 1.0.0");
+    m.bytes[Table100 + 1216 * 8 - 4] = 7; // a torn last entry breaks the dense table
+    Check(!sample().collection_valid, "1.0.0 native table must stay dense to its 1216th entry");
+    echoes::SetActiveBuild(echoes::GameBuild::V110);
+    ++cases;
+  }
   std::cout << cases << " Echoes live join adversarial cases passed\n";
 }

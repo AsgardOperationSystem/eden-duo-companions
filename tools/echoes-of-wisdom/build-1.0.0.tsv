@@ -2,3 +2,10 @@
 # kind	1.1.0 offset	1.0.0 offset	size	evidence
 # Made with port_build_100.py; every row was located in the 1.0.0 main by its code or data,
 # never by a guessed shift. A 1.1.0 place not listed here reads nothing on 1.0.0.
+# --- Echo collection (echoes_reader.cpp, echoes_live.cpp) ---
+region	34bc848	3fed238	10	game-data access holder {object, control}: 1.0.0 main+2177778 ldp x21,x19 from it, where 1.1.0 main+21cdacc does (key membership)
+guard	21cdaa0	2177750	100	key membership: same function, recompiled; it reads *(*(holder)+0x10)+0x14cf8 where 1.1.0 reads +0x16cf8
+field	16cf8	14cf8	GameData	learned-Echo list cache: 1.0.0 main+2311900/2311500 read the list ([0]) count +0x10, revision +0x18, keys +0x20 as 1.1.0
+guard	398130	39c0b0	100	key -> native ID lookup (static map, guard byte, popcount bucket): 1.0.0 main+2311650 calls it per learned key
+guard	28daad4	331a084	100	native (key, ID) table head, byte-identical
+region	28daad4	331a084	2600	native (key, ID) table: 1.0.0 main+39c228 copies 0x2600 bytes = 1216 dense entries (1.1.0: 1225)
