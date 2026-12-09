@@ -17,6 +17,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "packages/EchoesOfWisdom/dualscreen/manifest.json"
 BUILD_ID = "9F221E1AFA65BA5443E955158AB97DA871E5E41F000000000000000000000000"
+# The first release (1.0.0): only the readers ported to it read there (native/modules/echoes_build.h);
+# it has no load plan, so the guest helper and the module's writes stay off on it.
+BUILD_ID_100 = "A581406BC985865113D18CB19F11D5448CEEA783000000000000000000000000"
 # Filled native footer caps continue to the lower screen edge.
 BUTTON_X, BUTTON_Y, BUTTON_W, BUTTON_H, BUTTON_GAP = 12, 948, 397, 132, 12
 # HUD-slot rail beside the map panel; discs match the module's disc asset.
@@ -425,7 +428,7 @@ def manifest():
         "name": "Echoes of Wisdom companion", "min_runtime": 22,
         "canvas_w": 1240, "canvas_h": 1080, "background": "#FF000000",
         "requires_module": True, "nav": False, "poll_hz": 60, "anim_hz": 60,
-        "module": {"abi": 1, "build_ids": [BUILD_ID]},
+        "module": {"abi": 1, "build_ids": [BUILD_ID, BUILD_ID_100]},
         # Guest helper: sets Y through the native setter (tools/echoes-of-wisdom/hook.S).
         "load_plan": "load-plans/<build>.json", "load_plan_module": "main",
         "font": "module:echoes/body-font",

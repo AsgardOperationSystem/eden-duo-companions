@@ -198,6 +198,21 @@ int main() {
           "full build identity accepts hex case, rejects prefixes");
     lower[0] = '0';
     Check(!echoes::SupportsBuild(lower), "different full build rejected");
+    // 1.0.0, and the 8-byte form a Peanuts host gives (zero-padded to 64 digits).
+    const std::string v100(echoes::BuildId100);
+    const auto short_form = [](std::string_view id) {
+      return std::string(id.substr(0, 16)) + std::string(48, '0');
+    };
+    Check(echoes::BuildFromId(v100) == echoes::GameBuild::V100 &&
+              echoes::BuildFromId(echoes::BuildId) == echoes::GameBuild::V110 &&
+              echoes::BuildFromId(short_form(v100)) == echoes::GameBuild::V100 &&
+              echoes::BuildFromId(short_form(echoes::BuildId)) == echoes::GameBuild::V110 &&
+              echoes::SupportsBuild(short_form(v100)) &&
+              !echoes::SupportsBuild(v100.substr(0, 40)),
+          "1.0.0 and the Peanuts 8-byte form are named, unpadded prefixes are not");
+    std::string near = short_form(v100);
+    near[16] = '1';
+    Check(!echoes::SupportsBuild(near), "a short form is only the zero-padded first 8 bytes");
     ++cases;
   }
   for (const auto& guard : echoes::IdentityGuards) {
