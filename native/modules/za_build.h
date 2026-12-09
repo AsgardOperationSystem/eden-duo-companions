@@ -36,14 +36,13 @@ inline bool BuildMatches(const std::uint8_t* build_id) {
     return build_id && std::memcmp(build_id, kBuildId, sizeof(kBuildId)) == 0;
 }
 
-// The save-only build: the whole id, or its first 8 bytes followed by zeros.
+// The save-only build: the whole id, or any prefix of it of at least 8 bytes followed by zeros
+// (Peanuts' Linux host passes the first 16 bytes when its launcher sets no PN_BUILD_ID).
 inline bool SaveOnlyBuildMatches(const std::uint8_t* build_id) {
     if (!build_id) return false;
-    if (std::memcmp(build_id, kSaveOnlyBuildId, sizeof(kSaveOnlyBuildId)) == 0) return true;
-    if (std::memcmp(build_id, kSaveOnlyBuildId, kSaveOnlyPrefixBytes) != 0) return false;
-    for (std::size_t i = kSaveOnlyPrefixBytes; i < sizeof(kSaveOnlyBuildId); ++i)
-        if (build_id[i] != 0) return false;
-    return true;
+    std::size_t n = 32;
+    while (n > kSaveOnlyPrefixBytes && build_id[n - 1] == 0) --n;
+    return n <= sizeof(kSaveOnlyBuildId) && std::memcmp(build_id, kSaveOnlyBuildId, n) == 0;
 }
 
 // The host passes the running build id as upper-case hex. For 2.0.2 accept the exact 64 digit
