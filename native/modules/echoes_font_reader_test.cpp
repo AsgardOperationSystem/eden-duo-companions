@@ -106,14 +106,21 @@ struct Memory {
         matches);
   }
   Memory() {
-    for (const auto &g : echoes::IdentityGuards)
-      Put(Base + g.offset, g.bytes.data(), g.bytes.size());
-    for (const auto &g : echoes::FontIdentityGuards)
-      Put(Base + g.offset, g.bytes.data(), g.bytes.size());
-    U64(Base + 0x34aa570, Locale);
-    U64(Locale + 8, Base + 0x32ae560);
+    // Laid out as the running build lays it out (echoes_build.h): on game
+    // 1.0.0 the places and the guarded code are the 1.0.0 ones.
+    const auto guard = [&](const auto &g) {
+      if (echoes::ActiveBuild() == echoes::GameBuild::V110)
+        return Put(Base + g.offset, g.bytes.data(), g.bytes.size());
+      const auto ported = echoes::Guard100(g.offset, g.bytes.size());
+      if (!ported) std::abort();
+      Put(Base + ported->offset, ported->bytes, ported->size);
+    };
+    for (const auto &g : echoes::IdentityGuards) guard(g);
+    for (const auto &g : echoes::FontIdentityGuards) guard(g);
+    U64(Base + echoes::Main(0x34aa570), Locale);
+    U64(Locale + 8, Base + echoes::Main(0x32ae560));
     U32(Locale + 0x20, 2);
-    U64(Base + 0x34bf1b8, Engine);
+    U64(Base + echoes::Main(0x34bf1b0) + 8, Engine);
     U64(Engine + 8, Node);
     std::array<uint8_t, 32> node{};
     for (size_t i = 0; i < 8; ++i)
@@ -170,6 +177,30 @@ int main() {
     Check(s.compatible && s.locale_valid && s.body_font_supported &&
           s.standard_font_valid && s.standard_font == Font() &&
           s.standard_font_address == Blob && !s.glyph_coverage_verified);
+  }
+  {
+    // Game 1.0.0: the same fonts through the 1.0.0 places.
+    echoes::SetActiveBuild(echoes::GameBuild::V100);
+    Memory m;
+    auto s = m.Run();
+    Check(s.compatible && s.locale_valid && s.body_font_supported &&
+          s.standard_font_valid && s.standard_font == Font() &&
+          s.standard_font_address == Blob);
+    Check(echoes::Main(0x34aa570) == 0x3fda210 && echoes::Main(0x34bf1b0) == 0x3fefe00);
+    for (const auto a : {uint64_t(0x181e220), uint64_t(0x8c9d8)}) {
+      Memory t;
+      t.ranges.at(Base + a)[4] ^= 1;
+      Check(!t.Run().compatible);
+    }
+    Memory t;
+    t.U64(Base + 0x34aa570, Locale); // the 1.1.0 holder alone is not enough
+    t.U64(Base + 0x3fda210, 0);
+    Check(!t.Run().locale_valid);
+    echoes::SetActiveBuild(echoes::GameBuild::V110);
+    Memory old; // game 1.1.0's memory is not read as 1.0.0
+    echoes::SetActiveBuild(echoes::GameBuild::V100);
+    Check(!old.Run().compatible);
+    echoes::SetActiveBuild(echoes::GameBuild::V110);
   }
   {
     Memory m;

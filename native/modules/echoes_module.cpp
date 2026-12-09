@@ -459,9 +459,9 @@ struct Module {
     bool locale_same = false;
     if (fonts && cached_base == host.main_base && Ported(host,Feature::Fonts)) {
       uint64_t object{}, vtable{}; uint32_t flag{};
-      locale_same = read(host.main_base+0x34aa570,&object,sizeof(object)) &&
+      locale_same = read(host.main_base+Main(0x34aa570),&object,sizeof(object)) &&
           object == fonts->locale_object && read(object+8,&vtable,sizeof(vtable)) &&
-          vtable == host.main_base+0x32ae560 && read(object+0x20,&flag,sizeof(flag)) &&
+          vtable == host.main_base+Main(0x32ae560) && read(object+0x20,&flag,sizeof(flag)) &&
           flag == fonts->locale_flag;
     }
     if (fonts && !locale_same) {
