@@ -210,6 +210,18 @@ int main() {
               echoes::SupportsBuild(short_form(v100)) &&
               !echoes::SupportsBuild(v100.substr(0, 40)),
           "1.0.0 and the Peanuts 8-byte form are named, unpadded prefixes are not");
+    // Peanuts' Linux host without PN_BUILD_ID passes 16 bytes; refused before, so on a Thor the
+    // module named no build and read nothing.
+    const auto linux_form = [](std::string_view id) {
+      return std::string(id.substr(0, 32)) + std::string(32, '0');
+    };
+    Check(echoes::BuildFromId(linux_form(v100)) == echoes::GameBuild::V100 &&
+              echoes::BuildFromId(linux_form(echoes::BuildId)) == echoes::GameBuild::V110 &&
+              echoes::SupportsBuild(linux_form(v100)),
+          "the 16-byte form names its build");
+    std::string wrong16 = linux_form(v100);
+    wrong16[31] = wrong16[31] == '0' ? '1' : '0';
+    Check(!echoes::BuildFromId(wrong16), "a 16-byte form that differs is refused");
     std::string near = short_form(v100);
     near[16] = '1';
     Check(!echoes::SupportsBuild(near), "a short form is only the zero-padded first 8 bytes");

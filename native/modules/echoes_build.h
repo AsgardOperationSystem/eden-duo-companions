@@ -32,7 +32,8 @@ inline constexpr std::string_view BuildId100 =
     "A581406BC985865113D18CB19F11D5448CEEA783000000000000000000000000";
 
 // The build a host's build ID names: the whole ID, or (Peanuts Native, without
-// PN_BUILD_ID) its first 8 bytes padded to 32 with zeros. Case-insensitive.
+// PN_BUILD_ID) a prefix of it of at least 8 bytes padded to 32 with zeros: its first
+// 16 bytes on Linux, 8 elsewhere. Case-insensitive.
 inline std::optional<GameBuild> BuildFromId(std::string_view build) {
   const auto same = [&](std::string_view want, size_t digits) {
     for (size_t i = 0; i < build.size(); ++i) {
@@ -45,7 +46,8 @@ inline std::optional<GameBuild> BuildFromId(std::string_view build) {
   if (build.size() != BuildId110.size()) return std::nullopt;
   for (const auto& [id, game] : {std::pair{BuildId110, GameBuild::V110},
                                  std::pair{BuildId100, GameBuild::V100}})
-    if (same(id, id.size()) || same(id, 16)) return game;
+    for (size_t digits = 16; digits <= 40; digits += 2)
+      if (same(id, digits)) return game;
   return std::nullopt;
 }
 
