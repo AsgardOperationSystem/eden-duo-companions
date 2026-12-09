@@ -109,3 +109,9 @@ region	3416d28	3f4aa18	28	MessageWindow primary vtable: 1.0.0 main+260dd50 store
 guard	2539630	24da4ec	20	MessageWindow idle predicate (primary vtable+0x20 slot): same reads (+0x1070 index clamped 0..10, +0x80 vector, +0x300 child, child+0x28 state), clamp compiled with csel
 guard	2539650	24da510	20	MessageWindow idle predicate tail from ldr x8,[x8,#0x300], identical
 region	342b2f8	3f5ef90	28	message child vtables (child, child+0x20): 1.0.0 main+24dca40 stores both into one make_shared block and 0xfefe/0xfe at child+0x28
+# --- Native fonts (echoes_font_reader.cpp) ---
+guard	1860d00	181e220	100	locale object constructor: 59/64 words, register choice differs; it allocates 0x48 bytes, stores vtable main+3de3610 at +8, zeroes the flag at +0x20 and reads the holder main+3fda210
+region	34aa570	3fda210	8	locale object holder: read by the constructor above (ldr x19,[x27,#0x210]) and its teardown main+361784
+region	32ae560	3de3610	8	locale object vtable (object+8), stored by the constructor above
+guard	8d214	8c9d8	100	text engine glyph-attribute copy: same loads (+0x3a18, +0x1018, +0x2018, engine+0x1bf8..+0x1c38, 0x2818..0x6218 arrays), the per-entry bases are hoisted to the stack in 1.0.0
+region	34bf1b0	3fefe00	10	static text engine object {.., +8 context}: 1.0.0 main+261d520/26230b4 hand it to the engine methods next to the guard above (main+8c4e0, 8e764), main+361a48 sets it up

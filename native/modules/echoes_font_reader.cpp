@@ -50,8 +50,8 @@ struct Locale {
 bool GetLocale(const ReadFn &r, uint64_t b, Locale &l) {
   uint64_t vt{};
   std::array<uint8_t, 4> a{};
-  if (b > UINT64_MAX - 0x34bf1b0 || !Ptr(r, b, 0x34aa570, l.object) ||
-      !Ptr(r, l.object, 8, vt) || vt != b + 0x32ae560 ||
+  if (b > UINT64_MAX - 0x34bf1b0 || !Ptr(r, b, Main(0x34aa570), l.object) ||
+      !Ptr(r, l.object, 8, vt) || vt != b + Main(0x32ae560) ||
       !Read(r, l.object, 0x20, a.data(), 4))
     return false;
   l.flag = LE32(a.data());
@@ -175,7 +175,7 @@ struct Chain {
   bool operator==(const Chain &) const = default;
 };
 bool GetChain(const ReadFn &r, uint64_t b, Chain &c) {
-  if (b > UINT64_MAX - 0x34bf1b0 || !Ptr(r, b + 0x34bf1b0, 8, c.engine) ||
+  if (b > UINT64_MAX - 0x34bf1b0 || !Ptr(r, b + Main(0x34bf1b0), 8, c.engine) ||
       !Ptr(r, c.engine, 8, c.head, true))
     return false;
   uint64_t n = c.head;
@@ -271,7 +271,7 @@ NativeFonts ReadNativeFonts(const ReadFn &r, uint64_t b, bool build_matches) {
   auto guards = [&](const auto &list) {
     for (const auto &g : list) {
       std::array<uint8_t, 256> v{};
-      if (!Read(r, b, g.offset, v.data(), v.size()) || !MatchSupportedGuard(v, g.bytes, g.offset))
+      if (!Read(r, b, Main(g.offset), v.data(), v.size()) || !MatchSupportedGuard(v, g.bytes, g.offset))
         return false;
     }
     return true;
