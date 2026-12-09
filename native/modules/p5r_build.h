@@ -16,9 +16,10 @@
 // and with this map every reader area resolves on the 1.0.0 main (p5r_build_test.cpp). The
 // fixed data/bss offsets were checked one by one against 1.0.0 code that uses them.
 //
-// Build ID: a host may pass the whole 20-byte NSO id, or (Peanuts' runtime) only its first
-// 8 bytes padded with zeros. Either form is accepted for both builds; a padded prefix shorter
-// than 8 bytes, or one that differs from both builds, is refused.
+// Build ID: a host may pass the whole 20-byte NSO id, or (Peanuts' runtime) only a prefix of it
+// padded with zeros: its first 16 bytes on Linux unless the launcher sets PN_BUILD_ID, 8 in
+// supports_build's hex. Any such prefix of at least 8 bytes is accepted for both builds; a
+// shorter one, or one that differs from both builds, is refused.
 
 #pragma once
 
@@ -46,20 +47,21 @@ inline constexpr std::string_view Hex102 = "D4B150B29A931CD381E2A30318FC299F2B0E
 inline constexpr std::string_view Hex100 = "708BCACA873EA32BD82E00E83A1E26BEA97E7C88";
 inline constexpr size_t PrefixBytes = 8; // what Peanuts' runtime knows of a build
 
-// Which build a host's 32-byte build_id names: the whole id (zero-padded), or its first
-// PrefixBytes with everything after them zero.
+// Which build a host's 32-byte build_id names: the whole id, or any prefix of it of at least
+// PrefixBytes with everything after it zero. Peanuts' host passes the first 16 bytes of the id
+// (zero-padded) unless the launcher sets PN_BUILD_ID, and Eden passes the whole id.
 inline Build FromBytes(const u8* id) {
     if (!id)
         return Build::None;
+    size_t n = 32;
+    while (n > PrefixBytes && id[n - 1] == 0)
+        --n;
+    if (n > 20)
+        return Build::None;
     for (const auto& [bytes, build] :
-         {std::pair{&Id102, Build::V102}, std::pair{&Id100, Build::V100}}) {
-        const bool whole = std::equal(bytes->begin(), bytes->end(), id) &&
-                           std::all_of(id + 20, id + 32, [](u8 b) { return b == 0; });
-        const bool prefix = std::equal(bytes->begin(), bytes->begin() + PrefixBytes, id) &&
-                            std::all_of(id + PrefixBytes, id + 32, [](u8 b) { return b == 0; });
-        if (whole || prefix)
+         {std::pair{&Id102, Build::V102}, std::pair{&Id100, Build::V100}})
+        if (std::equal(id, id + n, bytes->begin()))
             return build;
-    }
     return Build::None;
 }
 
