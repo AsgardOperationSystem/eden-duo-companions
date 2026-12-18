@@ -13,6 +13,7 @@
 //   p5r_reader_map.cpp        field map, overlay, player icon
 //   p5r_reader_dialogue.cpp   dialogue text and choices
 //   p5r_reader_bgm.cpp        now-playing BGM
+//   p5r_reader_guide.cpp      GUIDE page: the player's walkthrough for the in-game day
 //   p5r_reader_drive.cpp      native-menu button drives (pdrv.*)
 //   p5r_reader_direct.cpp     direct state changes (guarded guest writes)
 //   p5r_reader_actions.cpp    module actions (the dispatcher chain) and companion page tracking
@@ -50,6 +51,7 @@
 #include "p5r_battle2_reader.h"
 #include "p5r_build.h"
 #include "p5r_bgm_reader.h"
+#include "p5r_guide.h"
 #include "p5r_data2_reader.h"
 #include "p5r_dialogue_reader.h"
 #include "p5r_direct_write.h"
@@ -154,6 +156,7 @@ inline const p5r_persona::Snapshot& NoPersona() {
 }
 struct Snapshot {
     bool ready{}, date_ready{};
+    int date_month{}, date_day{}, date_phase{-1}; // the GUIDE page's lookup (ReadDate)
     bool dialogue{}, menu{}, map_ready{}, field_variant_ready{};
     u8 field_variant{};
     p5r_map::Map map;
@@ -268,6 +271,7 @@ public:
         PageField = 20,
         PageBattle = 21,
         PageSocial = 22,
+        PageGuide = 30, // the player's walkthrough for the in-game day (p5r_reader_guide.cpp)
         PageAll = 99 // diagnostics/tests: every list published (the pre-0.8 behaviour)
     };
 
@@ -668,6 +672,18 @@ private:
     // ---- now-playing BGM (p5r_reader_bgm.cpp) ----
     void SampleBgm(bool ready);
     void PublishBgm() const;
+    // ---- GUIDE page: the player's walkthrough for the in-game day (p5r_reader_guide.cpp) ----
+    void SampleGuide(const Snapshot& next);
+    void PublishGuide() const;
+    void GuideOpen();
+    bool GuideAction(std::string_view name, s64 argument);
+    bool GuideLoad();
+
+public:
+    // The game font's advances, handed over by DecodeFont (any thread) for the guide's wrapping.
+    void GuideFont(uint32_t line_height, const uint16_t* advance, size_t count);
+
+private:
     // ---- native-menu drives (p5r_reader_drive.cpp) ----
     void Abort(const char* why);
     bool CampState(Camp& c) const;
@@ -774,6 +790,22 @@ private:
     p5r_bgm::Roots bgm_roots;
     p5r_bgm::Tracker bgm;
     p5r_bgm::Frame bgm_frame;
+    // GUIDE page state (p5r_reader_guide.cpp)
+    std::string guide_text;                    // the player's file, read once
+    std::vector<p5r_guide::Entry> guide_entries;
+    bool guide_loaded{};
+    unsigned guide_retry{};                    // samples until the next read of a missing file
+    int guide_view{-1};                        // entry shown; -1 = follow the in-game day
+    int guide_entry{-1}, guide_today{-1};      // entry drawn, and the in-game day's entry
+    bool guide_exact{};                        // the in-game day is listed itself
+    int guide_key{-1}, guide_phase{-1};        // the in-game date (DateKey) and phase
+    unsigned guide_follow{};                   // samples left to publish the follow row
+    p5r_guide::Layout guide_layout;
+    int guide_built_entry{-2}, guide_built_phase{-2};
+    unsigned guide_built_font{~0u};
+    std::mutex guide_font_mutex;
+    p5r_guide::Metrics guide_metrics;          // guarded by guide_font_mutex
+    unsigned guide_font_gen{};                 // guarded by guide_font_mutex
     s64 bgm_logged_cue{-1}, bgm_logged_change{};
     p5r_social::Roots social_roots{};
     p5r_social::Snapshot social_cache{};

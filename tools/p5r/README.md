@@ -20,6 +20,9 @@ game files the module will read. That is why a rebuild needs your own unpacked c
 3. `map_merge_af.py`: merges the area-map snippet made by `map_gen_af.py`.
 4. `build_menu.py`: the START MENU replica (SKILL, ITEM, EQUIP, PERSONA, STATS, CONFIDANT, REQUEST,
    CALENDAR) and the MUSIC page. It uses `menu_art.py` and `music_art.py`.
+   `guide_page.py`: the GUIDE page and its buttons on the field page and the hub. It draws the
+   player's own walkthrough (`user:p5r_walkthrough.txt`, read by the module, `p5r_guide.h`); the
+   package ships no walkthrough text. It reuses the art above, so it adds no recipes.
 5. `prune_derived.py`: drops derived values that nothing reads.
    `preload_art.py`: the pages that open the START MENU carry its art as invisible 1x1 widgets,
    and the hub carries the art of the eight menu pages, so the host has built those images before

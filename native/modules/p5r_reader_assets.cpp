@@ -301,6 +301,12 @@ EdenDsmodBool DecodeFont(void* p, const uint8_t* bytes, size_t size, void* recei
         }
         sink(receiver, atlas.line_height, p5r_font::FirstCodepoint, glyphs.data(),
              static_cast<uint32_t>(glyphs.size()));
+        if (p) { // the GUIDE page wraps its rows with these advances (p5r_guide.h Metrics)
+            std::vector<uint16_t> advance(atlas.glyphs.size());
+            for (size_t i = 0; i < advance.size(); ++i)
+                advance[i] = atlas.glyphs[i].advance;
+            static_cast<Reader*>(p)->GuideFont(atlas.line_height, advance.data(), advance.size());
+        }
         return true;
     } catch (...) {
         return false;

@@ -81,6 +81,7 @@ void Reader::Sample(const EdenDsmodHostApi& api) {
         last_ready = next.ready;
     }
     SampleBgm(next.ready);
+    SampleGuide(next);
     // the page status line keeps a drive's result for ~10 s (60 Hz samples), then clears
     drive_quiet = DriveBusy() ? 0 : std::min<unsigned>(drive_quiet + 1, DriveResultShown);
     Publish(next);
@@ -485,6 +486,9 @@ void Reader::ReadDate(Snapshot& out) const {
     while (index < 11 && rest >= static_cast<unsigned>(Lengths[index]))
         rest -= Lengths[index++];
     const unsigned month = (index + 3) % 12 + 1;
+    out.date_month = static_cast<int>(month);
+    out.date_day = static_cast<int>(rest + 1);
+    out.date_phase = date[2];
     out.date = std::to_string(month) + "/" + std::to_string(rest + 1) + " " +
                Weekdays[(day + 5) % 7] + "  " + Phases[date[2]];
     out.date_ready = true;
@@ -532,6 +536,7 @@ void Reader::Publish(const Snapshot& out) const {
     PublishBattle2(out, out.ready && out.battle.active && out.battle.ready, hero);
     PublishRosters(out, hero);
     PublishBgm();
+    PublishGuide();
     PublishSocial(out);
     PublishPersona(out);
     PublishInventory(out);
