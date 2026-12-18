@@ -376,6 +376,25 @@ inline Layout Build(std::string_view body, const Metrics& m, int scale, float wi
                     now_logical = static_cast<int>(i);
                 }
             }
+    // nothing listed for the game's phase yet: say so, and which slot comes next, so a day whose
+    // entry starts later (an Evening-only day seen in the afternoon) doesn't look cut off
+    if (phase_order >= 0 && now_logical < 0) {
+        static constexpr std::array<std::string_view, 7> Names{
+            "early morning", "morning", "lunchtime", "afternoon", "after school", "evening",
+            "late night"};
+        std::string next;
+        for (const auto& r : logical)
+            if (r.kind == Slot && SlotOrder(r.text) > phase_order) {
+                next = r.text;
+                break;
+            }
+        if (!next.empty() && phase_order < static_cast<int>(Names.size())) {
+            Wrap("Nothing in the guide for the " + std::string(Names[phase_order]) +
+                     ": free time, or the story plays it. Next: " + next + ".",
+                 Warning, m, scale, width, out.rows);
+            out.rows.push_back({"", Blank});
+        }
+    }
     for (size_t i = 0; i < logical.size() && out.rows.size() < MaxRows; ++i) {
         const Row& r = logical[i];
         if (r.kind == Blank) {

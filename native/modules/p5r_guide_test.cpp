@@ -88,6 +88,19 @@ int main() {
     check(Build(body(0), m, 5, 1130, 2).rows.front().kind == SlotNow, "lunchtime: still Morning");
     check(Build(body(0), m, 5, 1130, -1).now_row == -1, "no highlight off today");
     check(Build(body(1), m, 5, 1130, 3).now_row == 0, "Daytime is the afternoon");
+    // an entry that starts later than the game's phase: a note says what comes next
+    const Layout early = Build(body(3), m, 5, 1130, 1); // May 2nd's After School, seen in the morning
+    std::string note;
+    for (const auto& r : early.rows) {
+        if (r.kind != Warning)
+            break;
+        note += (note.empty() ? "" : " ") + r.text;
+    }
+    check(early.now_row == -1 &&
+              note == "Nothing in the guide for the morning: free time, or the story plays it. "
+                      "Next: After School.",
+          "the next slot is named");
+    check(Build(body(3), m, 5, 1130, -1).rows.front().kind == Slot, "no note off today");
 
     // wrapping: with a font every row fits the width, and the words survive in order
     Metrics font;
