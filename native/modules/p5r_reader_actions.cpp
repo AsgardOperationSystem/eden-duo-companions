@@ -11,6 +11,7 @@
 //   4. ItemAction   item_tab, item_select, item_use, equip_change, equip_select
 //   5. UiAction     ui_open, equip_pick, item_use_sel, equip_change_sel, persona_change_sel,
 //                   skill_use_sel
+//   6. GuideAction  guide_day, guide_now (p5r_reader_guide.cpp)
 // The names are disjoint, and every handler returns false both for a name it does not own and
 // for a refused argument, so the order only decides which handler looks first.
 // Page tracking: ui_open sets ui.page (OpenPage); TrackPage mirrors the manifest's own page_binds
@@ -24,11 +25,11 @@ namespace p5r_module {
 bool Reader::DispatchAction(const char* action, s64 argument) {
     return OnAction(action, argument) || Action(action, argument) ||
            Data2Action(action, argument) || ItemAction(action, argument) ||
-           UiAction(action, argument);
+           UiAction(action, argument) || GuideAction(action, argument);
 }
 bool Reader::ValidPage(s64 p) {
     return (p >= PageHub && p <= PageEquipCand) || (p >= PageField && p <= PageSocial) ||
-           p == PageAll;
+           p == PageGuide || p == PageAll;
 }
 void Reader::OpenPage(int page) {
     ui_reopen = page == ui_page; // republish the edge: the page may have been left by hand
@@ -40,6 +41,8 @@ void Reader::OpenPage(int page) {
         inv_view_tab = 1; // the native ITEM menu opens on the Items tab
     if (page == PageCalendar)
         data2_sel_date = -1; // the native CALENDAR opens on today
+    if (page == PageGuide)
+        GuideOpen();
 }
 // Module actions for the START MENU buttons (small constant payloads; the module remembers
 // the selections):

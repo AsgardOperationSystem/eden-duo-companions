@@ -43,7 +43,8 @@ MODULE_ACTIONS = {'persona_change', 'skill_use', 'persona_select', 'skill_select
                   'item_tab', 'item_select', 'item_use', 'equip_select', 'equip_change', 'confidant_select',
                   'ui_open', 'equip_pick', 'item_use_sel', 'equip_change_sel', 'persona_change_sel',
                   'skill_use_sel',
-                  'request_tab', 'calendar_select', 'calendar_month'}  # ui_b REQUEST tabs / CALENDAR day pick + L/R: m_data2 module
+                  'request_tab', 'calendar_select', 'calendar_month',  # ui_b REQUEST tabs / CALENDAR day pick + L/R: m_data2 module
+                  'guide_day', 'guide_now'}  # GUIDE page (guide_page.py)
 for n, a in m['actions'].items():
     if a.get('kind') == 'module' and a.get('action') not in MODULE_ACTIONS:
         bad.append(f'action {n}: unknown module action {a.get("action")}')

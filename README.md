@@ -128,6 +128,7 @@ A full bottom-screen version of the game's own start menu, with live data:
 - **Field.** Area map with your position, date, time of day and money.
 - **Dialogue.** Only choices are shown, as large buttons; tapping one selects it.
 - **Now playing.** The current background music with its title.
+- **Guide.** Your own day-by-day walkthrough for the in-game date, from the GUIDE button on the area map or the camp menu: time slots as bars (the current one in red), class answers, warnings, PREV DAY / NEXT DAY to read ahead. The companion ships no walkthrough: put yours, as plain text named `p5r_walkthrough.txt` with each day on a line like `~April 12th~`, in the companion's user folder (`dualscreen/user/01005CA01580E000/`; the page says where if it is missing). Built for the Thor's Linux module; the release modules for Android and Windows don't have it yet, so they show no GUIDE button.
 
 The companion ships no game art: menus, fonts and icons are drawn from your own game files when the page first opens.
 
